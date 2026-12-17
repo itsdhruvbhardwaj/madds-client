@@ -58,6 +58,11 @@ export function openAdmin(root,user){
     action='list';
    }
    const result=await api(action,data);
+   if(action==='updateDates'){
+    current.start_date=data.start_date;
+    current.end_date=data.end_date;
+    message='Dates saved. Select Sync now for each fanpage, then Refresh to see the results.';
+   }
    if(action==='rename')current.label=data.title.trim();
    records=result.rows;
    render(result);
@@ -87,6 +92,13 @@ export function openAdmin(root,user){
    ${createForm()}
    <section><div class="line"><h2>Project</h2><select aria-label="Project">${projects.map(p=>`<option value="${p.id}" ${p===current?'selected':''}>${esc(p.title)} · #${p.id}</option>`).join('')}</select><button data-action="list">Refresh</button></div>
    <p><b>${esc(current.client)}</b> &nbsp; ${esc(current.start_date||'No start date')} — ${esc(current.end_date||'No end date')}</p>
+   <details><summary>Edit project dates</summary>
+   <p>Sync covers today and the previous six days in India within these dates. Existing records stay visible. Imported data is shared with clients who have project access.</p>
+   <form data-op="updateDates">
+    <label>Start date<input type="date" name="start_date" required value="${esc(current.start_date)}"></label>
+    <label>End date<input type="date" name="end_date" required min="${esc(current.start_date)}" value="${esc(current.end_date)}"></label>
+    <button class="primary">Save dates</button>
+   </form></details>
    <p>${esc(current.description)}</p>
    <form data-op="rename"><label>Client-facing title<input required maxlength="160" name="title" value="${esc(current.label||current.title)}"></label><button>Save title</button></form></section>
    <div class="columns"><section><h2>Instagram fanpages</h2>
