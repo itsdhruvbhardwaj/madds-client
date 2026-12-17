@@ -21,7 +21,7 @@ $('range').onchange=()=>{
 };
 for(const button of document.querySelectorAll('nav button'))button.onclick=()=>{tab=button.dataset.tab;render()};
 function sum(rows,key){
- return rows.reduce((n,r)=>n+Number(r[key]),0);
+ return rows.some(r=>r[key]!=null)?rows.reduce((n,r)=>n+Number(r[key]??0),0):null;
 }
 function table(key,title,headings,rows){
  return '<article '+(tab===key?'':'hidden')+'><h3>'+title+'</h3>'+(rows.length?

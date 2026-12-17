@@ -106,6 +106,7 @@ export function openAdmin(root,user){
    ${access.map(({email})=>`<div class="line entry"><span>${esc(email)}</span><button data-action="revoke" data-email="${esc(email)}">Revoke</button></div>`).join('')||'<p>Private · No client access yet.</p>'}
    </section></div>
    <section><h2>Daily performance</h2>
+   ${links.some(p=>p.status?.startsWith('Partial'))?'<p role="note">Some Instagram metrics are unavailable. A dash means no value was reported. Earlier successful readings are retained. Check the fanpage status above for details.</p>':''}
    ${manual.length&&(!current.start_date||last>=current.start_date)?`<p>Enter totals for one day in India time. Followers are the total audience on that date.</p>
    <form data-op="save"><label>Instagram handle<select name="handle" required>${manual.map(p=>`<option value="${esc(p.handle)}">@${esc(p.handle)}</option>`).join('')}</select></label>
    <label>Date<input name="day" type="date" required min="${esc(current.start_date)}" max="${last}" value="${last}"></label>
