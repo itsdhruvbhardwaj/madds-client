@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: madds-client
+    runtime: node
+    plan: free
+    buildCommand: node --check public/admin.js && node --check public/app.js && node --test
+    startCommand: npm start
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_VERSION
+        value: "24"
+      - key: HOST
+        value: "0.0.0.0"
+      - key: SOCIALS_URL
+        value: https://madds-pr-studio.onrender.com

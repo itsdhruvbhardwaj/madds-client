@@ -10,6 +10,10 @@ createServer(async(req,res)=>{
  res.setHeader('X-Content-Type-Options','nosniff');
  res.setHeader('Content-Security-Policy',"frame-ancestors 'none'; base-uri 'none'; object-src 'none'");
  const path=req.url.split('?')[0];
+ if(path==='/health'&&req.method==='GET'){
+  res.writeHead(200,{'Content-Type':'application/json'});
+  return res.end('{"ok":true}');
+ }
  if(req.method==='GET'&&files.has(path)){
   const [type,data]=files.get(path);
   res.writeHead(200,{'Content-Type':type});
