@@ -1,4 +1,7 @@
 const esc=value=>String(value??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
+const callback=new URLSearchParams(location.search);
+if(location.pathname==='/admin'&&(callback.has('code')||callback.has('error')))history.replaceState(null,'','/admin');
+
 export function openAdmin(root,user){
  root.innerHTML=`<small>MADDS CLIENT / ADMIN</small>
  <div class="line"><h1>Client projects</h1><a href="/">Switch portal</a></div>
@@ -18,12 +21,39 @@ export function openAdmin(root,user){
   area.inert=true;
   status.textContent='Loading…';
   try{
+   let message='';
+   if(action==='instagramStart'){
+    const {url,state}=await api(action,data);
+    sessionStorage.setItem('instagramLogin',JSON.stringify({state,campaign:current.id}));
+    location.assign(url);
+    return;
+   }
+   if(action==='instagramSync'){
+    await api(action,data);
+    message='Sync requested. Use Refresh to check the latest result.';
+    action='list';
+   }
    const created=action==='create';
    if(action==='projects'||created){
     const index=await api(action,data);
     projects=index.projects;
     current=created?projects.find(p=>p.id===index.campaign):projects[0];
     if(!current){status.textContent='';area.innerHTML=createForm(true);return}
+    if(!created&&(callback.has('code')||callback.has('error'))){
+     const pending=JSON.parse(sessionStorage.getItem('instagramLogin')||'null');
+     sessionStorage.removeItem('instagramLogin');
+     const project=projects.find(p=>p.id===pending?.campaign);
+     const code=callback.get('code'),state=callback.get('state');
+     callback.delete('code');callback.delete('error');
+     if(!project||!code||!state||pending.state!==state)message='Instagram connection cancelled or expired. Please try again.';
+     else{
+      current=project;
+      try{
+       const result=await api('instagramFinish',{code,state});
+       message='Connected @'+result.handle+'. Sync started. Refresh to check progress.';
+      }catch(error){message=error.message}
+     }
+    }
     data={};
     action='list';
    }
@@ -31,7 +61,7 @@ export function openAdmin(root,user){
    if(action==='rename')current.label=data.title.trim();
    records=result.rows;
    render(result);
-   status.textContent=created?'Project created. Add fanpages, then share access.':action==='list'?'':action==='connect'?'Connected. The next scheduled sync will import this page.':'Changes saved.';
+   status.textContent=message?message:created?'Project created. Add fanpages, then share access.':action==='list'?'':action==='connect'?'Connected. The next scheduled sync will import this page.':'Changes saved.';
   }catch(error){
    status.textContent=error.message;
    if(action==='list'||[401,403].includes(error.status))area.replaceChildren();
@@ -50,7 +80,7 @@ export function openAdmin(root,user){
     <button class="primary">Create project</button>
    </form></details></section>`;
  }
- function render({today,access,links}){
+ function render({today,access,links,instagramReady}){
   const manual=links.filter(p=>p.manual&&p.enabled);
   const last=current.end_date&&current.end_date<today?current.end_date:today;
   area.innerHTML=`
@@ -60,9 +90,13 @@ export function openAdmin(root,user){
    <p>${esc(current.description)}</p>
    <form data-op="rename"><label>Client-facing title<input required maxlength="160" name="title" value="${esc(current.label||current.title)}"></label><button>Save title</button></form></section>
    <div class="columns"><section><h2>Instagram fanpages</h2>
-   <p>Add a handle for manual reporting or connect an authorized page below for six-hourly sync.</p>
-   <form data-op="addPage"><input name="handle" aria-label="Instagram username" placeholder="@fanpage" required maxlength="31"><button class="primary">Add fanpage</button></form>
+   <p>Connect a Creator or Business account to import insights every six hours. Project clients can see imported metrics.</p>
+   ${instagramReady?`<form data-op="instagramStart"><input name="handle" aria-label="Instagram account to authorize" required maxlength="31" placeholder="@username"><button class="primary">Connect Instagram</button></form>`:
+    '<p role="note">Instagram login needs Meta app credentials and an HTTPS callback on the server. Manual reporting is available.</p>'}
+   <details><summary>Add a page for manual reporting</summary>
+   <form data-op="addPage"><input name="handle" aria-label="Instagram username" placeholder="@fanpage" required maxlength="31"><button class="primary">Add fanpage</button></form></details>
    ${links.map(p=>`<div class="line entry"><div>@${esc(p.handle)}<br><span>${p.manual?'Manual reporting':p.enabled?esc(p.status||'Awaiting sync'):'Available to connect'} ${p.checked?new Date(p.checked).toLocaleString():''}</span></div>
+   ${p.enabled&&!p.manual?'<button data-action="instagramSync" data-handle="'+esc(p.handle)+'">Sync now</button>':''}
    <button data-action="${p.enabled?'disconnect':'connect'}" data-handle="${esc(p.handle)}">${p.manual?'Remove':p.enabled?'Disconnect':'Connect'}</button></div>`).join('')||'<p>No fanpages yet.</p>'}
    </section><section><h2>Share project (${access.length})</h2>
    <p>Each Google account can view and export this project's reports. Share the client portal link after granting access.</p>
@@ -90,6 +124,7 @@ export function openAdmin(root,user){
  area.onsubmit=e=>{
   e.preventDefault();
   const data=Object.fromEntries(new FormData(e.target));
+  if(e.target.dataset.op==='instagramStart'&&!confirm('Authorize '+data.handle+' for '+current.title+' and share imported insights with this project’s clients?'))return;
   if(e.target.dataset.op==='save'){
    for(const key of ['followers','views','likes','comments'])data[key]=Number(data[key]);
    data.handle=data.handle.trim().replace(/^@/,'').toLowerCase();

@@ -5,6 +5,7 @@ if(upstream.protocol!=='https:'&&!['localhost','127.0.0.1'].includes(upstream.ho
 const files=new Map(Object.entries({'/':'text/html','/admin.js':'text/javascript','/app.js':'text/javascript','/style.css':'text/css','/brand.png':'image/png'}).map(([path,type])=>[path,[type,readFileSync(new URL('./public'+(path==='/'?'/index.html':path),import.meta.url))]]));
 for(const route of ['/admin','/client'])files.set(route,files.get('/'));
 createServer(async(req,res)=>{
+ res.setHeader('Referrer-Policy','no-referrer');
  res.setHeader('Cache-Control','no-store');
  res.setHeader('X-Content-Type-Options','nosniff');
  res.setHeader('Content-Security-Policy',"frame-ancestors 'none'; base-uri 'none'; object-src 'none'");

@@ -75,3 +75,7 @@ th:first-child,td:first-child{text-align:left}
 #management .columns section{min-width:0}
 #management [data-op=addPage] input{flex:1 1 150px}
 #management section p{overflow-wrap:anywhere}
+
+#management [data-op=instagramStart] input{flex:1 1 150px}
+#management .columns summary{cursor:pointer;color:var(--blue);font-weight:600;margin:14px 0}
+#management [role=note]{padding:12px;background:var(--tint);border-radius:10px}
