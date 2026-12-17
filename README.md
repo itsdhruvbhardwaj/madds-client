@@ -32,10 +32,11 @@ On first startup the backend copies existing reporting projects, permissions and
 
 ## Instagram Login
 
-1. In Meta for Developers, set up Instagram API with Instagram Login. Use a professional Creator or Business account. Configure the permissions instagram_business_basic and instagram_business_manage_insights. Use an authorized test account until Meta grants the access required for other accounts.
+1. For Unified Login use a Meta system-user configuration with Instagram assets, instagram_basic and instagram_manage_insights. Set IG_CONFIG_ID to its numeric ID and use the Meta app ID and secret. For legacy Instagram Login only, omit IG_CONFIG_ID and use Instagram app credentials. Use a professional Creator or Business account. For legacy login configure the permissions instagram_business_basic and instagram_business_manage_insights. Use an authorized test account until Meta grants the access required for other accounts.
 2. Register the exact public HTTPS address of the client admin page as the valid redirect URI. For example, https://client.example.com/admin. Add that hostname to Firebase Authentication authorized domains. Start the connection on this same HTTPS origin in the same browser tab. For local testing, use a secure HTTPS development origin serving the client app.
-3. Set the following on the madds-pr backend only. Use the Instagram app ID and secret. Generate a persistent encryption key with node -e "console.log(require('node:crypto').randomBytes(32).toString('base64'))". Keep this key private and stable across restarts and instances.
+3. Set the following on the madds-pr backend only. Generate a persistent encryption key with node -e "console.log(require('node:crypto').randomBytes(32).toString('base64'))". Keep this key private and stable across restarts and instances.
 
+    IG_CONFIG_ID=
     IG_APP_ID=
     IG_APP_SECRET=
     IG_REDIRECT_URI=https://client.example.com/admin
@@ -43,7 +44,7 @@ On first startup the backend copies existing reporting projects, permissions and
     IG_VERSION=v24.0
 
 4. Restart the backend and client. In Admin, choose the project, enter the expected Instagram username, select Connect Instagram, and authorize that account. Check Refresh for the import result. Sync now requests a background import.
-5. The server encrypts OAuth tokens at rest and attempts renewal during sync within ten days of expiration. If access is revoked, reconnect. Disconnect removes the saved project token. Already imported records remain. Revoke app access in Instagram to withdraw the platform grant.
+5. The server encrypts OAuth tokens at rest and attempts renewal for legacy Instagram tokens within ten days of expiration. For Unified Login, reconnect when access expires. Repeat Connect Instagram for each fanpage. Only the matching username is attached to the selected project. If access is revoked, reconnect. Disconnect removes the saved project token. Already imported records remain. Revoke app access in Instagram to withdraw the platform grant.
 
 ## Optional manually provisioned tokens
 

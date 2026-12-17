@@ -90,13 +90,14 @@ export function openAdmin(root,user){
    <p>${esc(current.description)}</p>
    <form data-op="rename"><label>Client-facing title<input required maxlength="160" name="title" value="${esc(current.label||current.title)}"></label><button>Save title</button></form></section>
    <div class="columns"><section><h2>Instagram fanpages</h2>
-   <p>Connect a Creator or Business account to import insights every six hours. Project clients can see imported metrics.</p>
+   <p>Connect each Creator or Business account separately. Select the matching fanpage during login. Project clients can see imported metrics.</p>
    ${instagramReady?`<form data-op="instagramStart"><input name="handle" aria-label="Instagram account to authorize" required maxlength="31" placeholder="@username"><button class="primary">Connect Instagram</button></form>`:
     '<p role="note">Instagram login needs Meta app credentials and an HTTPS callback on the server. Manual reporting is available.</p>'}
    <details><summary>Add a page for manual reporting</summary>
    <form data-op="addPage"><input name="handle" aria-label="Instagram username" placeholder="@fanpage" required maxlength="31"><button class="primary">Add fanpage</button></form></details>
    ${links.map(p=>`<div class="line entry"><div>@${esc(p.handle)}<br><span>${p.manual?'Manual reporting':p.enabled?esc(p.status||'Awaiting sync'):'Available to connect'} ${p.checked?new Date(p.checked).toLocaleString():''}</span></div>
    ${p.enabled&&!p.manual?'<button data-action="instagramSync" data-handle="'+esc(p.handle)+'">Sync now</button>':''}
+   ${p.oauth&&instagramReady?'<button data-action="instagramStart" data-handle="'+esc(p.handle)+'">Reconnect</button>':''}
    <button data-action="${p.enabled?'disconnect':'connect'}" data-handle="${esc(p.handle)}">${p.manual?'Remove':p.enabled?'Disconnect':'Connect'}</button></div>`).join('')||'<p>No fanpages yet.</p>'}
    </section><section><h2>Share project (${access.length})</h2>
    <p>Each Google account can view and export this project's reports. Share the client portal link after granting access.</p>
@@ -141,6 +142,7 @@ export function openAdmin(root,user){
    navigator.clipboard.writeText(url).then(()=>status.textContent='Client link copied.',()=>status.textContent=url);
    return;
   }
+  if(action==='instagramStart'&&!confirm('Reconnect @'+handle+' to '+current.title+'?'))return;
   if(action==='disconnect'&&!confirm('Stop reporting for @'+handle+'? Existing records will remain visible.'))return;
   if(action==='remove'){
    const row=records[index];
