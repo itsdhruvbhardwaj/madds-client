@@ -17,7 +17,7 @@ test('client serves its assets and proxies only client endpoints',async t=>{
  await once(probe,'listening');
  const port=probe.address().port;
  await new Promise(resolve=>probe.close(resolve));
- const child=spawn(process.execPath,['server.mjs'],{windowsHide:true,env:{...process.env,PORT:String(port),SOCIALS_URL:'http://127.0.0.1:'+backend.address().port}});
+ const child=spawn(process.execPath,['server.mjs'],{windowsHide:true,env:{...process.env,PORT:String(port),BACKEND_URL:'http://127.0.0.1:'+backend.address().port}});
  t.after(()=>child.kill());
  await Promise.race([once(child.stdout,'data'),once(child,'exit').then(()=>{throw Error('Startup failed')})]);
  const get=(path,options)=>fetch('http://127.0.0.1:'+port+path,options);

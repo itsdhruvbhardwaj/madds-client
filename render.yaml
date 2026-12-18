@@ -11,5 +11,5 @@ services:
         value: "24"
       - key: HOST
         value: "0.0.0.0"
-      - key: SOCIALS_URL
-        value: https://madds-pr-studio.onrender.com
+      - key: BACKEND_URL
+        value: https://madds-client-api.onrender.com

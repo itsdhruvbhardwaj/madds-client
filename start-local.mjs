@@ -16,9 +16,9 @@ process.on('SIGINT',()=>stop());
 
 async function ready(port){
  try{
-  const res=await fetch(address(port)+(port===5190?'/api/firebase-config':'/'),{signal:AbortSignal.timeout(1000)});
+  const res=await fetch(address(port)+(port===5201?'/health':'/'),{signal:AbortSignal.timeout(1000)});
   if(!res.ok)return false;
-  return port===5190?Object.hasOwn(await res.json(),'firebase'):(await res.text()).includes('Madds Client');
+  return port===5201?(await res.json()).ok===true:(await res.text()).includes('Madds Client');
  }catch{return false}
 }
 
@@ -30,9 +30,9 @@ async function start(name,port,folder,script){
  const cwd=fileURLToPath(new URL(folder,import.meta.url));
  if(!existsSync(cwd+script))throw Error('Missing '+name+' in '+cwd);
  console.log('Starting '+name+'...');
- const child=spawn(process.execPath,existsSync(cwd+'.env')?['--env-file=.env',script]:[script],{
+ const child=spawn(process.execPath,[script,...(port===5201?['client']:[])],{
   cwd,stdio:'inherit',windowsHide:true,
-  env:{...process.env,PORT:String(port),HOST:'127.0.0.1',RENDER:'false',PR_ORIGIN:address(5190),SOCIALS_URL:address(5190)}
+  env:{...process.env,PORT:String(port),HOST:'127.0.0.1',RENDER:'false',BACKEND_URL:address(5201)}
  });
  children.add(child);
  child.once('exit',()=>{
@@ -51,7 +51,7 @@ async function start(name,port,folder,script){
 
 try{
  if(Number(process.versions.node.split('.')[0])<24)throw Error('Install Node.js 24 to run Madds Client.');
- await start('Madds Socials',5190,'../madds-pr/','backend/server.mjs');
+ await start('Madds Client API',5201,'../madds-backend/','local.mjs');
  await start('Madds Client',5191,'./','server.mjs');
  const url=address(5191)+'/';
  console.log('Madds Client is ready at '+url);

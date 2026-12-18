@@ -1,7 +1,8 @@
 import {createServer} from 'node:http';
 import {readFileSync} from 'node:fs';
-const upstream=new URL(process.env.SOCIALS_URL||'http://127.0.0.1:5190');
-if(upstream.protocol!=='https:'&&!['localhost','127.0.0.1'].includes(upstream.hostname))throw Error('Use HTTPS for Socials');
+const hosted=process.env.RENDER==='true';
+const upstream=new URL(process.env.BACKEND_URL||(hosted?'https://madds-client-api.onrender.com':process.env.SOCIALS_URL||'http://127.0.0.1:5201'));
+if(upstream.protocol!=='https:'&&!['localhost','127.0.0.1'].includes(upstream.hostname))throw Error('Use HTTPS for Client API');
 const files=new Map(Object.entries({'/':'text/html','/admin.js':'text/javascript','/app.js':'text/javascript','/performance.js':'text/javascript','/style.css':'text/css','/brand.png':'image/png'}).map(([path,type])=>[path,[type,readFileSync(new URL('./public'+(path==='/'?'/index.html':path),import.meta.url))]]));
 for(const route of ['/admin','/client'])files.set(route,files.get('/'));
 createServer(async(req,res)=>{
@@ -31,14 +32,15 @@ createServer(async(req,res)=>{
     if(body.length>16000){res.writeHead(413);return res.end()}
    }
   }
-  const result=await fetch(new URL(path,upstream),{method:req.method,body:body||undefined,headers:{'Content-Type':'application/json'},redirect:'error',signal:AbortSignal.timeout(30000)});
+  const result=await fetch(new URL(path,upstream),{method:req.method,body:body||undefined,headers:{'Content-Type':'application/json'},redirect:'error',signal:AbortSignal.timeout(90000)});
   const type=result.headers.get('content-type')||'';
   if(!type.startsWith('application/json')&&!type.startsWith('application/vnd.openxmlformats-'))throw Error();
   const data=Buffer.from(await result.arrayBuffer());
+  res.setHeader('X-Madds-API',upstream.hostname);
   res.writeHead(result.status,{'Content-Type':type});
   res.end(data);
  }catch{
   res.writeHead(502,{'Content-Type':'application/json'});
-  res.end(JSON.stringify({error:'Madds Socials is unavailable. Please retry shortly.'}));
+  res.end(JSON.stringify({error:'Client reporting is unavailable. Please retry shortly.'}));
  }
-}).listen(Number(process.env.PORT||5191),process.env.HOST||'127.0.0.1',()=>console.log('Madds Client listening on port '+(process.env.PORT||5191)));
+}).listen(Number(process.env.PORT||5191),hosted?'0.0.0.0':process.env.HOST||'127.0.0.1',()=>console.log('Madds Client listening on port '+(process.env.PORT||5191)));
