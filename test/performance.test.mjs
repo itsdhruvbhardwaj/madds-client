@@ -22,3 +22,17 @@ test('missing readings and zero counts stay distinct',()=>{
  assert.equal(totals.views,null);
  assert.equal(totals.likes,0);
 });
+
+test('every added account has management controls even before the first sync',()=>{
+ const summary=summarize([],['first','second']);
+ const admin=performanceTable(summary,String,true,h=>'Manage '+h);
+ assert.match(admin,/Manage first/);
+ assert.match(admin,/Manage second/);
+ assert.doesNotMatch(performanceTable(summary,String),/Manage/);
+});
+
+test('fanpages show initials with an optional profile image',()=>{
+ const summary=summarize([],['demo']);
+ assert.match(performanceTable(summary,String),/>DE<\/span>/);
+ assert.match(performanceTable(summary,String,false,null,{demo:'https://example.com/photo'}),/src="https:\/\/example.com\/photo"/);
+});

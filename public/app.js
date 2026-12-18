@@ -9,7 +9,7 @@ document.documentElement.dataset.theme=localStorage.theme|| (matchMedia('(prefer
 $('theme').onclick=()=>localStorage.theme=document.documentElement.dataset.theme=document.documentElement.dataset.theme==='dark'?'light':'dark';
 $('print').onclick=()=>window.print();
 $('excel').onclick=()=>load(true);
-$('project').onchange=()=>load();
+$('account').onchange=()=>load();
 $('filters').onsubmit=e=>{e.preventDefault();load()};
 $('from').oninput=$('to').oninput=()=>{$('range').value='custom'};
 $('range').onchange=()=>{
@@ -26,9 +26,9 @@ function table(key,title,headings,rows){
  '<p>No records for these dates.</p>')+'</article>';
 }
 function render(){
- const {daily,reels,projects,id,from,to,today}=report;
- $('title').textContent=projects.find(p=>p.id===id).title;
- $('project').replaceChildren(...projects.map(p=>new Option(p.title,p.id,false,p.id===id)));
+ const {daily,reels,available,handle,from,to,today}=report;
+ $('title').textContent=handle?'@'+handle:'Fanpage analytics';
+ $('account').replaceChildren(new Option('All pages','',false,!handle),...available.map(h=>new Option('@'+h,h,false,h===handle)));
  $('from').max=$('to').max=today;
  $('from').value=from;$('to').value=to;
  const summary=summarize(daily,report.pages);
@@ -46,7 +46,7 @@ function render(){
  $('coverage').textContent=Object.keys(days).length+' of '+values.length+' days with data. Totals include recorded activity only. Followers use the latest snapshot per page in this period. Today may be partial.';
  for(const b of document.querySelectorAll('nav button'))b.setAttribute('aria-pressed',b.dataset.tab===tab);
  const cols=['Views','Likes','Comments'];
- $('tables').innerHTML='<article '+(tab==='pages'?'':'hidden')+'><h3>Fanpage performance</h3>'+performanceTable(summary,escape)+'</article>'+
+ $('tables').innerHTML='<article '+(tab==='pages'?'':'hidden')+'><h3>Fanpage performance</h3>'+performanceTable(summary,escape,false,null,report.photos)+'</article>'+
  table('daily','Daily breakdown',['Date','Page','Followers',...cols,'Source'],daily.map(r=>[date(r.day),'@'+escape(r.handle),fmt(r.followers),...stats(r),escape(r.source)]))+
  table('reels','Reels published in range · lifetime metrics',['Published','Page',...cols,'Post'],reels.map(r=>[date(r.day),'@'+escape(r.handle),...stats(r),'<a href="'+escape(r.link)+'" target="_blank" rel="noopener noreferrer">Open reel ↗</a>']));
  enableBreakdowns($('tables'));
@@ -58,7 +58,7 @@ async function load(excel=false){
  const version=++generation;
  $('busy').hidden=false;$('notice').textContent='';
  try{
-  const params=report?{campaign:Number($('project').value),from:excel?report.from:$('from').value,to:excel?report.to:$('to').value}:{};
+  const params=report?{handle:$('account').value,from:excel?report.from:$('from').value,to:excel?report.to:$('to').value}:{};
   if(report&&$('range').value==='overall')params.overall=true;
   const response=await fetch('/api/client-report',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...params,idToken:await auth.currentUser.getIdToken(),excel})});
   if(!response.ok)throw Object.assign(Error((await response.json()).error),{status:response.status});
@@ -66,11 +66,12 @@ async function load(excel=false){
   if(version!==generation)return;
   if(excel){
    const link=document.createElement('a');link.href=URL.createObjectURL(result);
-   link.download='Madds-'+params.campaign+'-'+params.from+'-'+params.to+'.xlsx';
+   link.download='Madds-'+(params.handle||'all')+'-'+params.from+'-'+params.to+'.xlsx';
    link.click();setTimeout(()=>URL.revokeObjectURL(link.href),30000);
   }else{report=result;render()}
  }catch(e){
   if(version!==generation)return;
+  if(e.status===403&&report?.handle){report=null;$('dashboard').hidden=true;$('range').value='7';return load()}
   if([401,403].includes(e.status)){report=null;$('dashboard').hidden=true}
   if(report){render();$('range').value='custom'}
   $('notice').textContent=e.message+' Try again or sign out.';
@@ -84,7 +85,7 @@ if(location.pathname==='/'){
   document.title='Madds Client | Administration';
   $('login').querySelector('small').textContent='MADDS CLIENT / ADMIN PORTAL';
   $('login').querySelector('h1').textContent='Administration';
-  $('login').querySelector('p').textContent='Use your authorized Google account to manage campaign reporting.';
+  $('login').querySelector('p').textContent='Use your authorized Google account to manage fanpage reporting.';
  }
  $('login').hidden=false;
  const config=await (await fetch('/api/firebase-config')).json();

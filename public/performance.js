@@ -30,15 +30,28 @@ export function summarize(records,handles=[],from='',to='9999-12-31'){
 
 const fmt=n=>n==null?'&mdash;':Number(n).toLocaleString('en-IN');
 const date=d=>new Date(d).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'});
-export function performanceTable({pages,totals},escape,admin=false){
+export function avatar(handle,photo,escape){
+ const initials=handle.replace(/[._]/g,'').slice(0,2).toUpperCase()||'IG';
+ const image=typeof photo==='string'&&photo.startsWith('https://')?
+  `<img alt="" loading="lazy" referrerpolicy="no-referrer" src="${escape(photo)}">`:'';
+ return `<span class="avatar" aria-hidden="true">${escape(initials)}${image}</span>`;
+}
+export function loadAvatars(root){
+ for(const image of root.querySelectorAll('.avatar img')){
+  image.onload=()=>image.classList.add('loaded');
+  if(image.complete&&image.naturalWidth)image.onload();
+ }
+}
+export function performanceTable({pages,totals},escape,admin=false,tools=null,photos={}){
  if(!pages.length)return '<p>No fanpages for this period.</p>';
  const cells=(row,summary=false)=>metrics.map((key,i)=>`<td data-label="${labels[i]}">${fmt(row[key])}${summary&&i===0&&row.asOf?'<span>As of '+date(row.asOf)+'</span>':''}</td>`).join('');
  const headings=labels.map(label=>'<th scope="col">'+label+'</th>').join('');
  const rows=pages.map((p,i)=>{
   const name='@'+escape(p.handle);
+  const label=avatar(p.handle,photos[p.handle],escape)+name;
   const days=p.rows.map(r=>`<tr><th scope="row">${date(r.day)}</th>${cells(r)}<td>${escape(r.source)} ${admin&&r.source==='Manual'?'<button type="button" data-index="'+r.index+'" data-action="remove">Remove</button>':''}</td></tr>`).join('');
-  return `<tr class="page-summary"><th scope="row">${days?`<button type="button" class="page-toggle" aria-expanded="false" aria-controls="days-${i}">${name}</button>`:name}
-   <span>${days?p.rows.length+' day'+(p.rows.length===1?'':'s')+' recorded':'No records'}</span></th>${cells(p,true)}</tr>
+  return `<tr class="page-summary"><th scope="row">${days?`<button type="button" class="page-toggle" aria-expanded="false" aria-controls="days-${i}">${label}</button>`:label}
+   <span>${days?p.rows.length+' day'+(p.rows.length===1?'':'s')+' recorded':'No records'}</span>${tools?tools(p.handle):''}</th>${cells(p,true)}</tr>
    ${days?`<tr id="days-${i}" class="page-days" hidden><td colspan="5"><div class="scroll"><table aria-label="Daily breakdown for ${name}"><thead><tr><th>Date (IST)</th>${headings}<th>Source</th></tr></thead><tbody>${days}</tbody></table></div></td></tr>`:''}`;
  }).join('');
  return `<p>Choose a fanpage to see daily figures. Followers use the latest count in this period. Other totals include recorded activity only. A dash means unavailable.</p>
@@ -46,6 +59,7 @@ export function performanceTable({pages,totals},escape,admin=false){
  <tbody>${rows}</tbody><tfoot><tr><th scope="row">Total</th>${cells(totals)}</tr></tfoot></table></div>`;
 }
 export function enableBreakdowns(root){
+ loadAvatars(root);
  for(const button of root.querySelectorAll('.page-toggle')){
   button.onclick=()=>{
    const row=root.querySelector('#'+button.getAttribute('aria-controls'));

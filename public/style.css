@@ -67,11 +67,6 @@ th:first-child,td:first-child{text-align:left}
  article[hidden]{display:block}main{width:100%;padding:0}.scroll{overflow:visible}th,td{font-size:10px;padding:5px}section{padding:10px}tr{break-inside:avoid}
 }
 
-.new-project summary{cursor:pointer;font-weight:700;color:var(--blue)}
-#management .new-project form{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(310px,100%),1fr));margin-bottom:0}
-.new-project .wide{grid-column:1/-1}
-.new-project textarea{resize:vertical;border:1px solid var(--line);border-radius:10px;background:var(--paper);color:var(--ink);font:inherit;padding:12px}
-.new-project button{justify-self:start}
 #management .columns section{min-width:0}
 #management [data-op=addPage] input{flex:1 1 150px}
 #management section p{overflow-wrap:anywhere}
@@ -100,3 +95,26 @@ th:first-child,td:first-child{text-align:left}
  .performance :is(.page-summary,tfoot tr)>td::before{content:attr(data-label);display:block;font-size:12px;color:var(--soft)}
  .page-days .scroll{max-width:100%}
 }
+
+#management summary{cursor:pointer;font-weight:600;color:var(--blue)}
+#management .library form input{flex:1 1 180px}
+#management .library details details{margin:16px 0}
+#management .entry button{font-size:13px;padding:7px 11px}
+#management .count{display:inline-block;vertical-align:middle;border-radius:20px;background:var(--tint);color:var(--blue);font-size:13px;padding:2px 9px}
+#management [role=status]:not(:empty){position:static}
+#management .performance .page-summary th{white-space:normal;overflow-wrap:anywhere}
+#management .page-tools{font-size:13px;font-weight:400;max-width:390px;margin-top:6px;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+#management .page-tools>span{width:100%}
+#management .page-tools button{font-size:13px;padding:6px 10px}
+#management .page-settings[open]{width:100%;padding:12px;background:var(--tint);border-radius:12px}
+#management .page-settings p{margin:8px 0}
+#management .page-settings form{margin:10px 0}
+#management .page-settings .line{gap:6px}
+
+span.avatar{position:relative;display:inline-grid;place-items:center;vertical-align:middle;flex:none;width:36px;height:36px;overflow:hidden;border-radius:50%;background:var(--tint);color:var(--blue);font-size:12px;font-weight:700;box-shadow:0 0 0 2px var(--paper)}
+.avatar img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:50%;opacity:0}
+.avatar img.loaded{opacity:1}
+.page-summary th>.avatar{margin-right:8px}
+.photo-stack{display:flex;padding-left:8px}
+.photo-stack>div{margin-left:-8px}
+.photo-stack .avatar{width:30px;height:30px;font-size:10px}
