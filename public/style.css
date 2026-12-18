@@ -3,7 +3,7 @@
 #picker a:hover,#picker a:focus{background:var(--tint);border-color:var(--blue)}
 #picker span{display:block;font-weight:400;margin-top:5px}
 #management .columns{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(355px,100%),1fr));gap:0 18px}
-#management form{display:flex;gap:12px;align-items:end;flex-wrap:wrap;margin:18px 0}
+#management form{display:flex;gap:8px;align-items:end;flex-wrap:wrap;margin:10px 0}
 #management label{display:grid;gap:5px;flex:1 1 140px;min-width:0}
 #management input{width:100%}
 #management input[type=email]{flex:1 1 180px}
@@ -103,8 +103,8 @@ th:first-child,td:first-child{text-align:left}
 #management .count{display:inline-block;vertical-align:middle;border-radius:20px;background:var(--tint);color:var(--blue);font-size:13px;padding:2px 9px}
 #management [role=status]:not(:empty){position:static}
 #management .performance .page-summary th{white-space:normal;overflow-wrap:anywhere}
-#management .page-tools{font-size:13px;font-weight:400;max-width:390px;margin-top:6px;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
-#management .page-tools>span{width:100%}
+#management .page-tools{font-size:13px;font-weight:400;max-width:390px;margin-top:2px;display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+#management .page-tools>span{flex:1 1 145px}
 #management .page-tools button{font-size:13px;padding:6px 10px}
 #management .page-settings[open]{width:100%;padding:12px;background:var(--tint);border-radius:12px}
 #management .page-settings p{margin:8px 0}
@@ -118,3 +118,20 @@ span.avatar{position:relative;display:inline-grid;place-items:center;vertical-al
 .photo-stack{display:flex;padding-left:8px}
 .photo-stack>div{margin-left:-8px}
 .photo-stack .avatar{width:30px;height:30px;font-size:10px}
+
+#notice:empty,#management [role=status]:empty{display:none}
+main:has(#management:not([hidden])){padding:16px 0}
+body:has(#management:not([hidden])) header div{height:60px}
+#management h1{font-size:clamp(24px,3vw,32px);margin-top:2px}
+#management .admin-email{margin:3px 0 0;font-size:13px;overflow-wrap:anywhere}
+#management section{padding:14px 16px;margin-top:12px;border-radius:14px}
+#management section p{margin:8px 0}
+#management .line{gap:8px}
+#management :is(button,input,select):not(.page-toggle){padding:7px 11px}
+.performance .page-summary>:is(th,td){vertical-align:middle;padding-block:8px}
+.performance .page-toggle{padding-block:2px}
+@media(max-width:680px){
+ #management section{padding:12px}
+ #management .library h2{font-size:18px}
+ #management .library form button{flex:auto}
+}

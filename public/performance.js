@@ -44,14 +44,14 @@ export function loadAvatars(root){
 }
 export function performanceTable({pages,totals},escape,admin=false,tools=null,photos={}){
  if(!pages.length)return '<p>No fanpages for this period.</p>';
- const cells=(row,summary=false)=>metrics.map((key,i)=>`<td data-label="${labels[i]}">${fmt(row[key])}${summary&&i===0&&row.asOf?'<span>As of '+date(row.asOf)+'</span>':''}</td>`).join('');
+ const cells=row=>metrics.map((key,i)=>`<td data-label="${labels[i]}">${fmt(row[key])}</td>`).join('');
  const headings=labels.map(label=>'<th scope="col">'+label+'</th>').join('');
  const rows=pages.map((p,i)=>{
   const name='@'+escape(p.handle);
   const label=avatar(p.handle,photos[p.handle],escape)+name;
   const days=p.rows.map(r=>`<tr><th scope="row">${date(r.day)}</th>${cells(r)}<td>${escape(r.source)} ${admin&&r.source==='Manual'?'<button type="button" data-index="'+r.index+'" data-action="remove">Remove</button>':''}</td></tr>`).join('');
   return `<tr class="page-summary"><th scope="row">${days?`<button type="button" class="page-toggle" aria-expanded="false" aria-controls="days-${i}">${label}</button>`:label}
-   <span>${days?p.rows.length+' day'+(p.rows.length===1?'':'s')+' recorded':'No records'}</span>${tools?tools(p.handle):''}</th>${cells(p,true)}</tr>
+${tools?tools(p.handle):''}</th>${cells(p)}</tr>
    ${days?`<tr id="days-${i}" class="page-days" hidden><td colspan="5"><div class="scroll"><table aria-label="Daily breakdown for ${name}"><thead><tr><th>Date (IST)</th>${headings}<th>Source</th></tr></thead><tbody>${days}</tbody></table></div></td></tr>`:''}`;
  }).join('');
  return `<p>Choose a fanpage to see daily figures. Followers use the latest count in this period. Other totals include recorded activity only. A dash means unavailable.</p>

@@ -6,7 +6,7 @@ if(location.pathname==='/admin'&&(callback.has('code')||callback.has('error')))h
 export function openAdmin(root,user){
  root.innerHTML=`<small>MADDS CLIENT / ADMIN</small>
  <div class="line"><h1>Fanpage analytics</h1><a href="/">Switch portal</a></div>
- <p>${esc(user.email)}</p><p role="status"></p><div class="workspace"></div>`;
+ <p class="admin-email">${esc(user.email)}</p><p role="status"></p><div class="workspace"></div>`;
  const status=root.querySelector('[role=status]'),area=root.querySelector('.workspace');
  let range='7',from='',to='',records=[],expanded='',timer;
  async function api(action,data={}){
@@ -70,7 +70,7 @@ export function openAdmin(root,user){
     <form data-op="grant"><input type="hidden" name="handle" value="${h}"><input aria-label="Google email for @${h}" required type="email" name="email" placeholder="Google email"><button class="primary">Grant access</button></form>
     ${p.viewers.map(email=>`<div class="line entry"><span>${esc(email)}</span><button data-action="revoke" data-handle="${h}" data-email="${esc(email)}">Revoke</button></div>`).join('')}
     ${p.previous.length?`<p>Previous viewers without page access · ${p.previous.map(esc).join(', ')}</p>`:''}
-    <div class="line"><button data-action="copy">Copy client link</button>
+    <div class="line">
     ${instagramReady?`<button data-action="instagramStart" data-handle="${h}">${p.oauth?'Reconnect':'Connect Instagram'}</button>`:''}
     <button data-action="removeGlobal" data-handle="${h}">Remove page</button></div>
    </details>`;
@@ -149,12 +149,6 @@ export function openAdmin(root,user){
  area.onclick=e=>{
   const {action,email,index,handle}=e.target.dataset;
   if(!action)return;
-  if(action==='copy'){
-   const url=location.origin+'/client';
-   if(!navigator.clipboard){status.textContent=url;return}
-   navigator.clipboard.writeText(url).then(()=>status.textContent='Client link copied.',()=>status.textContent=url);
-   return;
-  }
   if(action==='removeGlobal'&&!confirm('Remove @'+handle+', its login and all viewer access? Historical data will be kept.'))return;
   if(action==='revoke'&&!confirm('Revoke access to @'+handle+' for '+email+'?'))return;
   if(action==='remove'){
