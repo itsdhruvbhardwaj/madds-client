@@ -183,14 +183,3 @@ body:has(#management:not([hidden])) header div{height:60px}
  #tables .page-days td:last-child::before{content:"Source"}
  #tables td a{display:inline-flex;align-items:center;min-height:44px}
 }
-
-header .client-name{font:inherit;color:inherit}
-@supports (background-clip:text) or (-webkit-background-clip:text){
- @media screen and (forced-colors:none){
-  header .client-name{
-   background:linear-gradient(100deg,#ff9300,#ff115c 23%,#db00df 38%,#6914ff 54%,#005fff 72%,#00bfaa 94%);
-   -webkit-background-clip:text;background-clip:text;color:transparent
-  }
-  [data-theme=dark] .client-name{filter:brightness(1.35)}
- }
-}
