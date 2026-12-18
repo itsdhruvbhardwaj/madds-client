@@ -1,5 +1,6 @@
 import {period,summarize,performanceTable,enableBreakdowns,sum} from './performance.js';
-import {openAdmin} from './admin.js';
+import {openAdmin,instagramReturn} from './admin.js';
+import {portalAuth} from './portal-auth.js';
 const $=id=>document.getElementById(id);
 const fmt=n=>n==null?'—':Number(n).toLocaleString('en-IN');
 const date=d=>new Date(d).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'});
@@ -95,10 +96,15 @@ if(location.pathname==='/'){
  const config=await (await fetch('/api/firebase-config')).json();
  if(!config.firebase)throw Error(config.error||'Google sign-in is not configured on Madds Socials.');
  const {initializeApp}=await import('https://www.gstatic.com/firebasejs/12.6.0/firebase-app.js');
- const {getAuth,GoogleAuthProvider,onAuthStateChanged,signInWithPopup,signOut}=await import('https://www.gstatic.com/firebasejs/12.6.0/firebase-auth.js');
- auth=getAuth(initializeApp(config.firebase));
+ const sdk=await import('https://www.gstatic.com/firebasejs/12.6.0/firebase-auth.js');
+ const {onAuthStateChanged,signOut}=sdk;
+ const session=await portalAuth(sdk,initializeApp,config.firebase,{
+  adminMode,instagramReturn,reload:performance.getEntriesByType('navigation')[0]?.type==='reload'
+ });
+ auth=session.auth;
+ window.addEventListener('pageshow',event=>{if(event.persisted)signOut(auth)});
  $('signin').disabled=false;
- $('signin').onclick=()=>signInWithPopup(auth,new GoogleAuthProvider()).catch(()=>{$('notice').textContent='Sign-in was interrupted. Allow pop-ups and try again.'});
+ $('signin').onclick=()=>session.chooseAccount().catch(()=>{$('notice').textContent='Sign-in was interrupted. Allow pop-ups and try again.'});
  $('out').onclick=()=>signOut(auth);
  onAuthStateChanged(auth,user=>{
   generation++;report=null;

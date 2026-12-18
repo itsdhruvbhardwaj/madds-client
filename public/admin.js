@@ -1,7 +1,8 @@
 import {period,summarize,performanceTable,enableBreakdowns,avatar,loadAvatars} from './performance.js';
 const esc=value=>String(value??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 const callback=new URLSearchParams(location.search);
-if(location.pathname==='/admin'&&(callback.has('code')||callback.has('error')))history.replaceState(null,'','/admin');
+export const instagramReturn=location.pathname==='/admin'&&(callback.has('code')||callback.has('error'));
+if(instagramReturn)history.replaceState(null,'','/admin');
 
 export function openAdmin(root,user){
  root.innerHTML=`<small>MADDS CLIENT / ADMIN</small>
