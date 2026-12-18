@@ -2,7 +2,7 @@ import {createServer} from 'node:http';
 import {readFileSync} from 'node:fs';
 const upstream=new URL(process.env.SOCIALS_URL||'http://127.0.0.1:5190');
 if(upstream.protocol!=='https:'&&!['localhost','127.0.0.1'].includes(upstream.hostname))throw Error('Use HTTPS for Socials');
-const files=new Map(Object.entries({'/':'text/html','/admin.js':'text/javascript','/app.js':'text/javascript','/style.css':'text/css','/brand.png':'image/png'}).map(([path,type])=>[path,[type,readFileSync(new URL('./public'+(path==='/'?'/index.html':path),import.meta.url))]]));
+const files=new Map(Object.entries({'/':'text/html','/admin.js':'text/javascript','/app.js':'text/javascript','/performance.js':'text/javascript','/style.css':'text/css','/brand.png':'image/png'}).map(([path,type])=>[path,[type,readFileSync(new URL('./public'+(path==='/'?'/index.html':path),import.meta.url))]]));
 for(const route of ['/admin','/client'])files.set(route,files.get('/'));
 createServer(async(req,res)=>{
  res.setHeader('Referrer-Policy','no-referrer');

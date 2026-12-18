@@ -1,3 +1,4 @@
+import {period,summarize,performanceTable,enableBreakdowns} from './performance.js';
 const esc=value=>String(value??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 const callback=new URLSearchParams(location.search);
 if(location.pathname==='/admin'&&(callback.has('code')||callback.has('error')))history.replaceState(null,'','/admin');
@@ -8,6 +9,7 @@ export function openAdmin(root,user){
  <p>Signed in as ${esc(user.email)}</p>
  <p role="status"></p><div class="workspace"></div>`;
  const status=root.querySelector('[role=status]'),area=root.querySelector('.workspace');
+ let range='overall',from='',to='';
  let projects=[],current,records=[];
  async function api(action,data={}){
   const response=await fetch('/api/client-management',{method:'POST',headers:{'Content-Type':'application/json'},
@@ -24,7 +26,7 @@ export function openAdmin(root,user){
    let message='';
    if(action==='instagramStart'){
     const {url,state}=await api(action,data);
-    sessionStorage.setItem('instagramLogin',JSON.stringify({state,campaign:current.id}));
+    sessionStorage.setItem('instagramLogin',JSON.stringify({state,campaign:data.campaign===null?null:current.id}));
     location.assign(url);
     return;
    }
@@ -38,26 +40,42 @@ export function openAdmin(root,user){
     const index=await api(action,data);
     projects=index.projects;
     current=created?projects.find(p=>p.id===index.campaign):projects[0];
-    if(!current){status.textContent='';area.innerHTML=createForm(true);return}
+
     if(!created&&(callback.has('code')||callback.has('error'))){
      const pending=JSON.parse(sessionStorage.getItem('instagramLogin')||'null');
      sessionStorage.removeItem('instagramLogin');
      const project=projects.find(p=>p.id===pending?.campaign);
      const code=callback.get('code'),state=callback.get('state');
      callback.delete('code');callback.delete('error');
-     if(!project||!code||!state||pending.state!==state)message='Instagram connection cancelled or expired. Please try again.';
+     if((!project&&pending?.campaign!==null)||!code||!state||pending.state!==state)message='Instagram connection cancelled or expired. Please try again.';
      else{
-      current=project;
+      current=project||current;
       try{
-       const result=await api('instagramFinish',{code,state});
-       message='Connected @'+result.handle+'. Sync started. Refresh to check progress.';
+       const result=await api('instagramFinish',{code,state,campaign:pending.campaign});
+       message=!project?'Connected @'+result.handle+' to the library.': 'Connected @'+result.handle+'. Sync started. Refresh to check progress.';
       }catch(error){message=error.message}
      }
     }
     data={};
     action='list';
    }
+   if(action==='addGlobal'||action==='removeGlobal'){
+    await api(action,data);
+    message=action==='addGlobal'?'Fanpage saved in the library.':'Removed from library.';
+    action='list';data={};
+   }
+   if(!current){
+    area.innerHTML=libraryPanel(await api('library'))+createForm(true);
+    status.textContent=message;
+    return;
+   }
    const result=await api(action,data);
+   if(action==='assignPage'&&result.links.some(p=>p.handle===data.handle&&p.oauth)){
+    try{
+     await api('instagramSync',data);
+     message='Page assigned. Sync requested. Refresh to see results.';
+    }catch{message='Page assigned. Select Sync now to retry.'}
+   }
    if(action==='updateDates'){
     current.start_date=data.start_date;
     current.end_date=data.end_date;
@@ -85,10 +103,23 @@ export function openAdmin(root,user){
     <button class="primary">Create project</button>
    </form></details></section>`;
  }
- function render({today,access,links,instagramReady}){
+ function libraryPanel({library=[],instagramReady}){
+  return `<section><details ${current?'':'open'}><summary>Fanpage library (${library.length})</summary>
+   <p>Connect once, then add the page to any project. Only assigned projects receive insights.</p>
+   ${instagramReady?'<form data-op="globalLogin"><input required name="handle" maxlength="31" placeholder="@username" aria-label="Global Instagram username"><button class="primary">Connect Instagram</button></form>':'<p>Instagram login is unavailable.</p>'}
+   <details><summary>Add a manual page</summary><form data-op="addGlobal"><input required name="handle" maxlength="31" placeholder="@username" aria-label="Manual page username"><button>Add to library</button></form></details>
+   ${library.map(p=>`<div class="line entry"><div><b>@${esc(p.handle)}</b> · ${p.connected?'Instagram':'Manual'}<br>
+    <span>${projects.filter(x=>p.projects.includes(x.id)).map(x=>esc(x.title)).join(', ')||'Unassigned'}</span></div>
+    ${instagramReady?`<button data-action="globalLogin" data-handle="${esc(p.handle)}">${p.connected?'Reconnect':'Connect Instagram'}</button>`:''}
+    ${!p.projects.length?`<button data-action="removeGlobal" data-handle="${esc(p.handle)}">Remove from library</button>`:''}</div>`).join('')}
+  </details></section>`;
+ }
+ function render({today,access,links,instagramReady,library=[]}){
+  const available=library.filter(p=>!links.some(l=>l.enabled&&l.handle===p.handle&&(!l.manual||!p.connected)));
   const manual=links.filter(p=>p.manual&&p.enabled);
   const last=current.end_date&&current.end_date<today?current.end_date:today;
   area.innerHTML=`
+   ${libraryPanel({library,instagramReady})}
    ${createForm()}
    <section><div class="line"><h2>Project</h2><select aria-label="Project">${projects.map(p=>`<option value="${p.id}" ${p===current?'selected':''}>${esc(p.title)} · #${p.id}</option>`).join('')}</select><button data-action="list">Refresh</button></div>
    <p><b>${esc(current.client)}</b> &nbsp; ${esc(current.start_date||'No start date')} — ${esc(current.end_date||'No end date')}</p>
@@ -102,7 +133,10 @@ export function openAdmin(root,user){
    <p>${esc(current.description)}</p>
    <form data-op="rename"><label>Client-facing title<input required maxlength="160" name="title" value="${esc(current.label||current.title)}"></label><button>Save title</button></form></section>
    <div class="columns"><section><h2>Instagram fanpages</h2>
-   <p>Connect each Creator or Business account separately. Select the matching fanpage during login. Project clients can see imported metrics.</p>
+   ${available.length?`<form data-op="assignPage"><label>From fanpage library<select required name="handle"><option value="">Choose a page</option>
+    ${available.map(p=>`<option value="${esc(p.handle)}">@${esc(p.handle)} · ${p.connected?'Instagram':'Manual'}</option>`).join('')}</select></label>
+    <button class="primary">Add to project</button></form>`:''}
+   <p>Use the Facebook profile that manages this fanpage in Meta Business Suite. Select the matching Instagram account during login. Project clients can see imported metrics.</p>
    ${instagramReady?`<form data-op="instagramStart"><input name="handle" aria-label="Instagram account to authorize" required maxlength="31" placeholder="@username"><button class="primary">Connect Instagram</button></form>`:
     '<p role="note">Instagram login needs Meta app credentials and an HTTPS callback on the server. Manual reporting is available.</p>'}
    <details><summary>Add a page for manual reporting</summary>
@@ -110,23 +144,53 @@ export function openAdmin(root,user){
    ${links.map(p=>`<div class="line entry"><div>@${esc(p.handle)}<br><span>${p.manual?'Manual reporting':p.enabled?esc(p.status||'Awaiting sync'):'Available to connect'} ${p.checked?new Date(p.checked).toLocaleString():''}</span></div>
    ${p.enabled&&!p.manual?'<button data-action="instagramSync" data-handle="'+esc(p.handle)+'">Sync now</button>':''}
    ${p.oauth&&instagramReady?'<button data-action="instagramStart" data-handle="'+esc(p.handle)+'">Reconnect</button>':''}
-   <button data-action="${p.enabled?'disconnect':'connect'}" data-handle="${esc(p.handle)}">${p.manual?'Remove':p.enabled?'Disconnect':'Connect'}</button></div>`).join('')||'<p>No fanpages yet.</p>'}
+   <button data-action="${p.enabled?'disconnect':'connect'}" data-handle="${esc(p.handle)}">${p.enabled?'Remove from project':'Connect'}</button></div>`).join('')||'<p>No fanpages yet.</p>'}
    </section><section><h2>Share project (${access.length})</h2>
    <p>Each Google account can view and export this project's reports. Share the client portal link after granting access.</p>
    <form data-op="grant"><input required type="email" aria-label="Google email" name="email" placeholder="client@example.com"><button class="primary">Grant access</button></form>
    <button data-action="copy">Copy client portal link</button>
    ${access.map(({email})=>`<div class="line entry"><span>${esc(email)}</span><button data-action="revoke" data-email="${esc(email)}">Revoke</button></div>`).join('')||'<p>Private · No client access yet.</p>'}
    </section></div>
-   <section><h2>Daily performance</h2>
+   <section><div class="line"><h2>Fanpage performance</h2>
+   <select aria-label="Performance period" id="admin-range">
+    <option value="overall">Overall</option><option value="1">Today</option><option value="yesterday">Yesterday</option>
+    <option value="7">Last 7 days</option><option value="30">Last 30 days</option><option value="custom">Custom dates</option>
+   </select></div>
+   <div class="line custom-period" hidden>
+    <label>From<input type="date" max="${today}" value="${from||period('7',today)[0]}" required></label>
+    <label>To<input type="date" max="${today}" value="${to||today}" required></label>
+   </div>
+   <div class="performance-results"></div>
    ${links.some(p=>p.status?.startsWith('Partial'))?'<p role="note">Some Instagram metrics are unavailable. A dash means no value was reported. Earlier successful readings are retained. Check the fanpage status above for details.</p>':''}
    ${manual.length&&(!current.start_date||last>=current.start_date)?`<p>Enter totals for one day in India time. Followers are the total audience on that date.</p>
    <form data-op="save"><label>Instagram handle<select name="handle" required>${manual.map(p=>`<option value="${esc(p.handle)}">@${esc(p.handle)}</option>`).join('')}</select></label>
    <label>Date<input name="day" type="date" required min="${esc(current.start_date)}" max="${last}" value="${last}"></label>
    ${['Followers','Views','Likes','Comments'].map(k=>`<label>${k}<input type="number" min="0" required name="${k.toLowerCase()}"></label>`).join('')}
    <button class="primary">Save record</button></form>`:''}
-   <div class="scroll"><table><thead><tr>${['Date','Page','Followers','Views','Likes','Comments','Source','Actions'].map(s=>'<th>'+s+'</th>').join('')}</tr></thead>
-   <tbody>${records.map((r,i)=>`<tr>${['day','handle','followers','views','likes','comments','source'].map(k=>'<td>'+esc(r[k]??'—')+'</td>').join('')}<td>${r.source==='Manual'?'<button data-index="'+i+'" data-action="remove">Remove</button>':'—'}</td></tr>`).join('')}</tbody></table></div>
-   ${records.length?'':'<p>No records yet.</p>'}</section>`;
+   </section>`;
+  const picker=area.querySelector('#admin-range');
+  const custom=area.querySelector('.custom-period');
+  const [start,end]=custom.querySelectorAll('input');
+  const results=area.querySelector('.performance-results');
+  picker.value=range;
+  function draw(){
+   range=picker.value;
+   custom.hidden=range!=='custom';
+   if(!custom.hidden){
+    if(!start.validity.valid||!end.validity.valid||start.value>end.value){
+     results.textContent='Choose a valid date range ending today or earlier.';
+     return;
+    }
+    from=start.value;
+    to=end.value;
+   }
+   const [first,lastDay]=custom.hidden?period(range,today):[from,to];
+   const summary=summarize(records,links.filter(p=>p.enabled).map(p=>p.handle),first,lastDay);
+   results.innerHTML=performanceTable(summary,esc,true);
+   enableBreakdowns(results);
+  }
+  picker.onchange=start.onchange=end.onchange=draw;
+  draw();
  }
  area.onchange=e=>{
   if(e.target.name==='start_date')e.target.form.elements.end_date.min=e.target.value;
@@ -138,7 +202,9 @@ export function openAdmin(root,user){
  area.onsubmit=e=>{
   e.preventDefault();
   const data=Object.fromEntries(new FormData(e.target));
-  if(e.target.dataset.op==='instagramStart'&&!confirm('Authorize '+data.handle+' for '+current.title+' and share imported insights with this project’s clients?'))return;
+  if(e.target.dataset.op==='globalLogin')return update('instagramStart',{...data,campaign:null});
+  if(e.target.dataset.op==='assignPage'&&!confirm('Share @'+data.handle+' metrics with clients of '+current.title+'?'))return;
+  if(e.target.dataset.op==='instagramStart'&&!confirm('Save '+data.handle+' in the library and share insights with clients of '+current.title+'?'))return;
   if(e.target.dataset.op==='save'){
    for(const key of ['followers','views','likes','comments'])data[key]=Number(data[key]);
    data.handle=data.handle.trim().replace(/^@/,'').toLowerCase();
@@ -155,8 +221,12 @@ export function openAdmin(root,user){
    navigator.clipboard.writeText(url).then(()=>status.textContent='Client link copied.',()=>status.textContent=url);
    return;
   }
-  if(action==='instagramStart'&&!confirm('Reconnect @'+handle+' to '+current.title+'?'))return;
-  if(action==='disconnect'&&!confirm('Stop reporting for @'+handle+'? Existing records will remain visible.'))return;
+  if(action==='globalLogin'||action==='instagramStart'){
+   if(confirm('Authorize @'+handle+' for the library and all projects using its connection?'))update('instagramStart',{handle,campaign:null});
+   return;
+  }
+  if(action==='removeGlobal'&&!confirm('Remove @'+handle+' and its saved login from the library?'))return;
+  if(action==='disconnect'&&!confirm('Stop reporting for @'+handle+'? Existing records remain visible. Other projects are unaffected.'))return;
   if(action==='remove'){
    const row=records[index];
    if(confirm('Remove this manual record?'))update(action,{handle:row.handle,day:row.day});

@@ -1,3 +1,4 @@
+import {period,summarize,performanceTable,enableBreakdowns,sum} from './performance.js';
 import {openAdmin} from './admin.js';
 const $=id=>document.getElementById(id);
 const fmt=n=>n==null?'—':Number(n).toLocaleString('en-IN');
@@ -14,15 +15,10 @@ $('from').oninput=$('to').oninput=()=>{$('range').value='custom'};
 $('range').onchange=()=>{
  const range=$('range').value;
  if(range==='custom')return;
- const end=report.today;
- $('to').value=end;
- $('from').value=range==='month'?end.slice(0,8)+'01':new Date(Date.parse(end)-(Number(range)-1)*86400000).toISOString().slice(0,10);
+ if(range!=='overall')[$('from').value,$('to').value]=period(range,report.today);
  load();
 };
 for(const button of document.querySelectorAll('nav button'))button.onclick=()=>{tab=button.dataset.tab;render()};
-function sum(rows,key){
- return rows.some(r=>r[key]!=null)?rows.reduce((n,r)=>n+Number(r[key]??0),0):null;
-}
 function table(key,title,headings,rows){
  return '<article '+(tab===key?'':'hidden')+'><h3>'+title+'</h3>'+(rows.length?
  '<div class="scroll"><table><thead><tr>'+headings.map(h=>'<th>'+h+'</th>').join('')+'</tr></thead><tbody>'+
@@ -35,17 +31,10 @@ function render(){
  $('project').replaceChildren(...projects.map(p=>new Option(p.title,p.id,false,p.id===id)));
  $('from').max=$('to').max=today;
  $('from').value=from;$('to').value=to;
- const grouped=Object.groupBy(daily,r=>r.handle);
- const pages=[...new Set([...report.pages,...Object.keys(grouped)])].map(handle=>{
-  const rows=grouped[handle]||[];
-  if(!rows.length)return {handle};
-  const snapshot=rows.find(r=>r.followers!=null);
-  return {handle,followers:snapshot?.followers,asOf:snapshot?.day,views:sum(rows,'views'),likes:sum(rows,'likes'),comments:sum(rows,'comments')};
- }).sort((a,b)=>(b.views??-1)-(a.views??-1));
+ const summary=summarize(daily,report.pages);
  const keys=['views','likes','comments'];
  const stats=r=>keys.map(k=>fmt(r[k]));
- const followers=pages.length&&pages.every(p=>p.followers!=null)?sum(pages,'followers'):null;
- $('metrics').innerHTML=[['Followers',followers],...keys.map(k=>[k,daily.length?sum(daily,k):null])].map(([label,value])=>'<section><span>'+label+'</span><strong>'+fmt(value)+'</strong></section>').join('');
+ $('metrics').innerHTML=['followers',...keys].map(k=>'<section><span>'+k[0].toUpperCase()+k.slice(1)+'</span><strong>'+fmt(summary.totals[k])+'</strong></section>').join('');
  const days=Object.groupBy(daily,r=>r.day);
  const values=Array.from({length:1+(Date.parse(to)-Date.parse(from))/86400000},(_,i)=>{
   const day=new Date(Date.parse(from)+i*86400000).toISOString().slice(0,10);
@@ -57,9 +46,10 @@ function render(){
  $('coverage').textContent=Object.keys(days).length+' of '+values.length+' days with data. Totals include recorded activity only. Followers use the latest snapshot per page in this period. Today may be partial.';
  for(const b of document.querySelectorAll('nav button'))b.setAttribute('aria-pressed',b.dataset.tab===tab);
  const cols=['Views','Likes','Comments'];
- $('tables').innerHTML=table('pages','Fanpage performance',['Page','Followers','As of',...cols],pages.map(p=>['@'+escape(p.handle),fmt(p.followers),p.asOf?date(p.asOf):'—',...stats(p)]))+
+ $('tables').innerHTML='<article '+(tab==='pages'?'':'hidden')+'><h3>Fanpage performance</h3>'+performanceTable(summary,escape)+'</article>'+
  table('daily','Daily breakdown',['Date','Page','Followers',...cols,'Source'],daily.map(r=>[date(r.day),'@'+escape(r.handle),fmt(r.followers),...stats(r),escape(r.source)]))+
  table('reels','Reels published in range · lifetime metrics',['Published','Page',...cols,'Post'],reels.map(r=>[date(r.day),'@'+escape(r.handle),...stats(r),'<a href="'+escape(r.link)+'" target="_blank" rel="noopener noreferrer">Open reel ↗</a>']));
+ enableBreakdowns($('tables'));
  const latest=[...daily,...reels].map(r=>r.updated).sort().at(-1);
  $('updated').textContent=latest?'Last record updated '+new Date(latest).toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})+' IST':'Waiting for data';
  $('dashboard').hidden=false;
@@ -69,6 +59,7 @@ async function load(excel=false){
  $('busy').hidden=false;$('notice').textContent='';
  try{
   const params=report?{campaign:Number($('project').value),from:excel?report.from:$('from').value,to:excel?report.to:$('to').value}:{};
+  if(report&&$('range').value==='overall')params.overall=true;
   const response=await fetch('/api/client-report',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...params,idToken:await auth.currentUser.getIdToken(),excel})});
   if(!response.ok)throw Object.assign(Error((await response.json()).error),{status:response.status});
   const result=excel?await response.blob():await response.json();
