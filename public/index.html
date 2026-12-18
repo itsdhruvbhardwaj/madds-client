@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Madds Client · Fanpage insights</title><link rel="icon" href="/brand.png"><link rel="stylesheet" href="/style.css"></head>
-<body><header><div><img src="/brand.png" alt="Madds">Client <button id="theme" aria-label="Switch color theme">◐</button><button hidden id="out">Sign out</button></div></header>
+<body><header><div><img src="/brand.png" alt="Madds"><span class="client-name">Client</span> <button id="theme" aria-label="Switch color theme">◐</button><button hidden id="out">Sign out</button></div></header>
 <main>
 <section id="picker" hidden><small>MADDS CLIENT</small><h1>Choose a portal</h1>
 <a href="/client">Client portal <span>View fanpage insights and download reports</span></a>
@@ -11,12 +11,12 @@
 <button class="primary" id="signin" disabled>Continue with Google</button><p><a href="/">Switch portal</a></p></section>
 <p role="alert" id="notice"></p>
 <div hidden id="management"></div><div hidden id="dashboard">
-<div class="line"><div><small>INSTAGRAM &nbsp; / &nbsp; PERFORMANCE</small><h1 id="title"></h1></div>
-<select id="account" aria-label="Fanpage"></select></div>
-<form class="line" id="filters">
+<div class="report-head"><h1 id="title"></h1>
+<form id="filters">
+<select id="account" aria-label="Fanpage"></select>
 <select id="range" aria-label="Date range"><option value="overall">Overall</option><option value="yesterday">Yesterday</option><option value="1">Today</option><option value="7" selected>Last 7 days</option><option value="30">Last 30 days</option><option value="month">This month</option><option value="custom">Custom dates</option></select>
 <label>From <input type="date" required id="from"></label><label>To <input type="date" required id="to"></label>
-<button class="primary">Apply</button></form>
+<button class="primary">Apply</button></form></div>
 <div id="metrics"></div><section><div class="line"><h2>Daily views</h2><span id="period"></span></div><div id="chart"></div><p id="coverage"></p></section>
 <section><nav><button data-tab="pages">Fanpages</button><button data-tab="daily">Daily breakdown</button><button data-tab="reels">Reels</button></nav>
 <div id="tables"></div></section>

@@ -22,7 +22,7 @@ for(const button of document.querySelectorAll('nav button'))button.onclick=()=>{
 function table(key,title,headings,rows){
  return '<article '+(tab===key?'':'hidden')+'><h3>'+title+'</h3>'+(rows.length?
  '<div class="scroll"><table><thead><tr>'+headings.map(h=>'<th>'+h+'</th>').join('')+'</tr></thead><tbody>'+
- rows.map(row=>'<tr>'+row.map(v=>'<td>'+v+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>':
+ rows.map(row=>'<tr>'+row.map((v,i)=>'<td data-label="'+headings[i]+'">'+v+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>':
  '<p>No records for these dates.</p>')+'</article>';
 }
 function render(){
@@ -42,8 +42,12 @@ function render(){
  });
  const max=Math.max(1,...values.map(v=>v[1]));
  $('period').textContent=date(from)+' – '+date(to)+' · IST';
- $('chart').innerHTML=values.map(([day,n])=>'<div><b>'+fmt(n)+'</b><i style="height:'+((n||0)*100/max)+'px"></i>'+date(day).slice(0,-5)+'</div>').join('');
- $('coverage').textContent=Object.keys(days).length+' of '+values.length+' days with data. Totals include recorded activity only. Followers use the latest snapshot per page in this period. Today may be partial.';
+ const compact=new Intl.NumberFormat('en-IN',{notation:'compact',maximumFractionDigits:1});
+ $('chart').innerHTML=values.map(([day,n])=>{
+  const label=date(day)+' - '+fmt(n)+' views';
+  return '<div title="'+label+'" aria-label="'+label+'"><b>'+(n>=10000?compact.format(n):fmt(n))+'</b><i style="height:'+((n||0)*100/max)+'px"></i>'+date(day).slice(0,-5)+'</div>';
+ }).join('');
+ $('coverage').textContent=Object.keys(days).length+' of '+values.length+' days with data.'+(to===today?' Today may be partial.':'');
  for(const b of document.querySelectorAll('nav button'))b.setAttribute('aria-pressed',b.dataset.tab===tab);
  const cols=['Views','Likes','Comments'];
  $('tables').innerHTML='<article '+(tab==='pages'?'':'hidden')+'><h3>Fanpage performance</h3>'+performanceTable(summary,escape,false,null,report.photos)+'</article>'+
