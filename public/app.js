@@ -1,9 +1,10 @@
-import {period,summarize,performanceTable,enableBreakdowns,sum} from './performance.js';
+import {period,summarize,summarizeReels,performanceTable,enableBreakdowns,sum} from './performance.js';
 import {openAdmin,instagramReturn} from './admin.js';
 import {portalAuth} from './portal-auth.js';
 const $=id=>document.getElementById(id);
 const fmt=n=>n==null?'—':Number(n).toLocaleString('en-IN');
 const date=d=>new Date(d).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'});
+const updated=d=>d?new Date(d).toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})+' IST':'—';
 const escape=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 let auth,report,tab='pages',generation=0;
 document.documentElement.dataset.theme=localStorage.theme|| (matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');
@@ -20,10 +21,10 @@ $('range').onchange=()=>{
  load();
 };
 for(const button of document.querySelectorAll('nav button'))button.onclick=()=>{tab=button.dataset.tab;render()};
-function table(key,title,headings,rows){
+function table(key,title,headings,rows,totals=null){
  return '<article '+(tab===key?'':'hidden')+'><h3>'+title+'</h3>'+(rows.length?
  '<div class="scroll"><table><thead><tr>'+headings.map(h=>'<th>'+h+'</th>').join('')+'</tr></thead><tbody>'+
- rows.map(row=>'<tr>'+row.map((v,i)=>'<td data-label="'+headings[i]+'">'+v+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>':
+ rows.map(row=>'<tr>'+row.map((v,i)=>'<td data-label="'+headings[i]+'">'+v+'</td>').join('')+'</tr>').join('')+'</tbody>'+(totals?'<tfoot><tr>'+totals.map((v,i)=>'<td data-label="'+headings[i]+'">'+v+'</td>').join('')+'</tr></tfoot>':'')+'</table></div>':
  '<p>No records for these dates.</p>')+'</article>';
 }
 function render(){
@@ -32,11 +33,12 @@ function render(){
  $('account').replaceChildren(new Option('All pages','',false,!handle),...available.map(h=>new Option('@'+h,h,false,h===handle)));
  $('from').max=$('to').max=today;
  $('from').value=from;$('to').value=to;
- const summary=summarize(daily,report.pages);
+ const summary=summarizeReels(reels,report.pages,from,to);
+ const accountInsights=summarize(daily,report.pages,from,to);
  const keys=['views','likes','comments'];
  const stats=r=>keys.map(k=>fmt(r[k]));
- $('metrics').innerHTML=['followers',...keys].map(k=>'<section><span>'+k[0].toUpperCase()+k.slice(1)+'</span><strong>'+fmt(summary.totals[k])+'</strong></section>').join('');
- const days=Object.groupBy(daily,r=>r.day);
+ $('metrics').innerHTML=['reels',...keys].map(k=>'<section><span>'+(k==='reels'?'Reels':'Reel '+k)+'</span><strong>'+fmt(summary.totals[k])+'</strong></section>').join('');
+ const days=Object.groupBy(reels,r=>r.day);
  const values=Array.from({length:1+(Date.parse(to)-Date.parse(from))/86400000},(_,i)=>{
   const day=new Date(Date.parse(from)+i*86400000).toISOString().slice(0,10);
   return [day,days[day]?sum(days[day],'views'):null];
@@ -45,26 +47,28 @@ function render(){
  $('period').textContent=date(from)+' – '+date(to)+' · IST';
  const compact=new Intl.NumberFormat('en-IN',{notation:'compact',maximumFractionDigits:1});
  $('chart').innerHTML=values.map(([day,n])=>{
-  const label=date(day)+' - '+fmt(n)+' views';
+  const label=date(day)+' - '+fmt(n)+' lifetime views on reels published that day';
   return '<div title="'+label+'" aria-label="'+label+'"><b>'+(n>=10000?compact.format(n):fmt(n))+'</b><i style="height:'+((n||0)*100/max)+'px"></i>'+date(day).slice(0,-5)+'</div>';
  }).join('');
- $('coverage').textContent=Object.keys(days).length+' of '+values.length+' days with data.'+(to===today?' Today may be partial.':'');
+ const missing=reels.filter(row=>keys.some(key=>row[key]==null)).length;
+ const issues=(report.sync||[]).filter(row=>row.status!=='Synced');
+ $('coverage').textContent=summary.totals.reels+' recorded reels · Lifetime metrics for reels published in this date range.'+(missing?' '+missing+' reels have incomplete metrics. Totals count available values only.':'')+(issues.length?' Some accounts have incomplete or unsuccessful syncs. Figures reflect stored readings.':'')+(to===today?' Today may be partial.':'');
  for(const b of document.querySelectorAll('nav button'))b.setAttribute('aria-pressed',b.dataset.tab===tab);
  const cols=['Views','Likes','Comments'];
- $('tables').innerHTML='<article '+(tab==='pages'?'':'hidden')+'><h3>Fanpage performance</h3>'+performanceTable(summary,escape,false,null,report.photos)+'</article>'+
- table('daily','Daily breakdown',['Date','Page','Followers',...cols,'Source'],daily.map(r=>[date(r.day),'@'+escape(r.handle),fmt(r.followers),...stats(r),escape(r.source)]))+
- table('reels','Reels published in range · lifetime metrics',['Published','Page',...cols,'Post'],reels.map(r=>[date(r.day),'@'+escape(r.handle),...stats(r),'<a href="'+escape(r.link)+'" target="_blank" rel="noopener noreferrer">Open reel ↗</a>']));
+ $('tables').innerHTML='<article '+(tab==='pages'?'':'hidden')+'><h3>Fanpage reel performance</h3>'+performanceTable(summary,escape,false,null,report.photos,true)+'</article>'+
+ '<article '+(tab==='daily'?'':'hidden')+'><h3>Account Insights</h3><p>Account-wide activity during the period, including content published outside it. These figures are separate from reel lifetime totals.</p>'+performanceTable(accountInsights,escape,false,null,report.photos)+'</article>'+
+ table('reels','Reels published in range · lifetime metrics',['Published','Page',...cols,'Last updated','Post'],reels.map(r=>[date(r.day),'@'+escape(r.handle),...stats(r),escape(updated(r.updated)),'<a href="'+escape(r.link)+'" target="_blank" rel="noopener noreferrer">Open reel ↗</a>']),['Total',summary.totals.reels+' reels',...stats(summary.totals),'','']);
  enableBreakdowns($('tables'));
- const latest=[...daily,...reels].map(r=>r.updated).sort().at(-1);
- $('updated').textContent=latest?'Last record updated '+new Date(latest).toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})+' IST':'Waiting for data';
+ const latest=(tab==='daily'?daily:reels).map(r=>r.updated).filter(Boolean).sort().at(-1);
+ $('updated').textContent=latest?'Last '+(tab==='daily'?'account':'reel')+' record updated '+updated(latest):'No records available';
  $('dashboard').hidden=false;
 }
 async function load(excel=false){
  const version=++generation;
  $('busy').hidden=false;$('notice').textContent='';
  try{
-  const params=report?{handle:$('account').value,from:excel?report.from:$('from').value,to:excel?report.to:$('to').value}:{};
-  if(report&&$('range').value==='overall')params.overall=true;
+  const params=report?{handle:excel?report.handle:$('account').value,from:excel?report.from:$('from').value,to:excel?report.to:$('to').value}:{};
+  if(report&&(excel?report.overall:$('range').value==='overall'))params.overall=true;
   const response=await fetch('/api/client-report',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...params,idToken:await auth.currentUser.getIdToken(),excel})});
   if(!response.ok)throw Object.assign(Error((await response.json()).error),{status:response.status});
   const result=excel?await response.blob():await response.json();

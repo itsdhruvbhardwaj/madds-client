@@ -1,4 +1,4 @@
-import {period,summarize,performanceTable,enableBreakdowns,avatar,loadAvatars} from './performance.js';
+import {period,summarize,summarizeReels,performanceTable,enableBreakdowns,avatar,loadAvatars} from './performance.js';
 const esc=value=>String(value??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 const callback=new URLSearchParams(location.search);
 export const instagramReturn=location.pathname==='/admin'&&(callback.has('code')||callback.has('error'));
@@ -60,7 +60,7 @@ export function openAdmin(root,user){
    if([401,403].includes(error.status))area.replaceChildren();
   }finally{area.inert=false}
  }
- function render({today,links,instagramReady}){
+ function render({today,links,instagramReady,reels=[]}){
   const photos=Object.fromEntries(links.map(p=>[p.handle,p.photo]));
   const manual=links.filter(p=>p.manual);
   function controls(handle){
@@ -84,7 +84,7 @@ export function openAdmin(root,user){
    <details><summary>Add a manual page</summary><form data-op="addGlobal"><input required name="handle" maxlength="31" placeholder="@username" aria-label="Manual page username"><button>Add page</button></form></details>
    ${links.some(p=>p.previous.length)?'<p role="note">Previous sharing needs review. Open Manage on each page to grant access.</p>':''}
    </section>
-   <section><div class="line"><h2>Fanpage performance</h2>
+   <section><div class="line"><h2>Fanpage reel performance</h2>
    <select aria-label="Performance period" id="admin-range">
     <option value="overall">Overall</option><option value="1">Today</option><option value="yesterday">Yesterday</option>
     <option value="7">Last 7 days</option><option value="30">Last 30 days</option><option value="custom">Custom dates</option>
@@ -94,6 +94,7 @@ export function openAdmin(root,user){
     <label>To<input type="date" max="${today}" value="${to||today}" required></label>
    </div>
    <div class="performance-results"></div>
+   <details class="account-insights"><summary>Account Insights</summary><p>Account-wide daily figures, including activity on older content. Manual daily entries remain here.</p><div class="account-results"></div></details>
    ${links.some(p=>p.status?.startsWith('Partial'))?'<p role="note">Some Instagram metrics are unavailable. A dash means no value was reported. Earlier successful readings are retained. Check each page for details.</p>':''}
    ${manual.length?`<p>Enter totals for one day in India time. Followers are the total audience on that date.</p>
    <form data-op="save"><label>Instagram handle<select name="handle" required>${manual.map(p=>`<option value="${esc(p.handle)}">@${esc(p.handle)}</option>`).join('')}</select></label>
@@ -119,14 +120,17 @@ export function openAdmin(root,user){
     to=end.value;
    }
    const [first,lastDay]=custom.hidden?period(range,today):[from,to];
-   const summary=summarize(records,links.map(p=>p.handle),first,lastDay);
+   const summary=summarizeReels(reels,links.map(p=>p.handle),first,lastDay);
    results.innerHTML=performanceTable(summary,esc,true,p=>{
     const page=links.find(x=>x.handle===p);
     return `<div class="page-tools"><span>${page.manual?'Manual':page.syncing?'Syncing…':esc(page.status||'Waiting for sync')}${page.checked?' · '+new Date(page.checked).toLocaleString():''}</span>
      ${!page.manual&&!page.syncing?`<button data-action="instagramSync" data-handle="${esc(p)}">Sync now</button>`:''}
      ${controls(p)}</div>`;
-   },photos);
+   },photos,true);
    enableBreakdowns(results);
+   const account=area.querySelector('.account-results');
+   account.innerHTML=performanceTable(summarize(records,links.map(p=>p.handle),first,lastDay),esc,true,null,photos);
+   enableBreakdowns(account);
   }
   picker.onchange=start.onchange=end.onchange=draw;
   draw();

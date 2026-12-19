@@ -1,6 +1,25 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {summarize,period,performanceTable} from '../public/performance.js';
+import {summarize,summarizeReels,period,performanceTable} from '../public/performance.js';
+
+test('reel totals match individual reels across fanpages and exclude account Insights',()=>{
+ const reels=[
+  {handle:'fan',day:'2026-12-18',views:'1172',likes:89,comments:24,link:'https://www.instagram.com/reel/one/'},
+  {handle:'fan',day:'2026-12-19',views:328,likes:11,comments:0,link:'https://www.instagram.com/reel/two/'},
+  {handle:'other',day:'2026-12-19',views:null,likes:2,comments:1,link:'https://www.instagram.com/reel/three/'},
+  {handle:'fan',day:'2026-12-17',views:5000,likes:200,comments:50,link:'https://www.instagram.com/reel/older/'}
+ ];
+ const summary=summarizeReels(reels,['fan','other','empty'],'2026-12-18','2026-12-19');
+ assert.deepEqual(summary.totals,{reels:3,views:1500,likes:102,comments:25});
+ assert.equal(summary.pages[0].views,1500);
+ assert.equal(summary.pages.find(page=>page.handle==='other').views,null);
+ assert.equal(summary.pages.find(page=>page.handle==='empty').reels,0);
+ const html=performanceTable(summary,String,false,null,{},true);
+ assert.match(html,/1,500/);
+ assert.match(html,/1,172/);
+ assert.match(html,/Open reel/);
+ assert.doesNotMatch(html,/Followers|5,000/);
+});
 
 test('six daily records become two expandable fanpages without summing followers',()=>{
  const rows=[[33,21,3,0],[805,2,0,0],[32,1304,163,22],[null,40,0,0],[null,12,3,0],[null,82,1,0]]

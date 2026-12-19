@@ -27,6 +27,11 @@ export function summarize(records,handles=[],from='',to='9999-12-31'){
  if(pages.some(p=>p.followers==null))totals.followers=null;
  return {pages,totals};
 }
+export function summarizeReels(records,handles=[],from='',to='9999-12-31'){
+ const {pages,totals}=summarize(records,handles,from,to);
+ for(const page of pages)page.reels=page.rows.length;
+ return {pages,totals:{reels:pages.reduce((n,p)=>n+p.reels,0),views:totals.views,likes:totals.likes,comments:totals.comments}};
+}
 
 const fmt=n=>n==null?'&mdash;':Number(n).toLocaleString('en-IN');
 const date=d=>new Date(d).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'});
@@ -42,19 +47,22 @@ export function loadAvatars(root){
   if(image.complete&&image.naturalWidth)image.onload();
  }
 }
-export function performanceTable({pages,totals},escape,admin=false,tools=null,photos={}){
+export function performanceTable({pages,totals},escape,admin=false,tools=null,photos={},reelMode=false){
  if(!pages.length)return '<p>No fanpages for this period.</p>';
- const cells=row=>metrics.map((key,i)=>`<td data-label="${labels[i]}">${fmt(row[key])}</td>`).join('');
- const headings=labels.map(label=>'<th scope="col">'+label+'</th>').join('');
+ const columns=reelMode?['reels','views','likes','comments']:metrics;
+ const names=reelMode?['Reels','Views','Likes','Comments']:labels;
+ const cells=row=>columns.map((key,i)=>`<td data-label="${names[i]}">${fmt(row[key])}</td>`).join('');
+ const headings=names.map(label=>'<th scope="col">'+label+'</th>').join('');
  const rows=pages.map((p,i)=>{
   const name='@'+escape(p.handle);
   const label=avatar(p.handle,photos[p.handle],escape)+name;
-  const days=p.rows.map(r=>`<tr><th scope="row">${date(r.day)}</th>${cells(r)}<td>${escape(r.source)} ${admin&&r.source==='Manual'?'<button type="button" data-index="'+r.index+'" data-action="remove">Remove</button>':''}</td></tr>`).join('');
-  return `<tr class="page-summary"><th scope="row">${days?`<button type="button" class="page-toggle" aria-expanded="false" aria-controls="days-${i}">${label}</button>`:label}
+  const id=(reelMode?'reels-':'days-')+i;
+  const days=p.rows.map(r=>`<tr><th scope="row">${date(r.day)}</th>${cells(reelMode?{...r,reels:1}:r)}<td>${reelMode?`<a href="${escape(r.link)}" target="_blank" rel="noopener noreferrer">Open reel ↗</a>`:escape(r.source)} ${!reelMode&&admin&&r.source==='Manual'?'<button type="button" data-index="'+r.index+'" data-action="remove">Remove</button>':''}</td></tr>`).join('');
+  return `<tr class="page-summary"><th scope="row">${days?`<button type="button" class="page-toggle" aria-expanded="false" aria-controls="${id}">${label}</button>`:label}
 ${tools?tools(p.handle):''}</th>${cells(p)}</tr>
-   ${days?`<tr id="days-${i}" class="page-days" hidden><td colspan="5"><div class="scroll"><table aria-label="Daily breakdown for ${name}"><thead><tr><th>Date (IST)</th>${headings}<th>Source</th></tr></thead><tbody>${days}</tbody></table></div></td></tr>`:''}`;
+   ${days?`<tr id="${id}" class="page-days" hidden><td colspan="5"><div class="scroll"><table aria-label="${reelMode?'Reels':'Daily breakdown'} for ${name}"><thead><tr><th>${reelMode?'Published':'Date'} (IST)</th>${headings}<th>${reelMode?'Post':'Source'}</th></tr></thead><tbody>${days}</tbody>${reelMode?`<tfoot><tr><th scope="row">Total</th>${cells(p)}<td></td></tr></tfoot>`:''}</table></div></td></tr>`:''}`;
  }).join('');
- return `<p>Choose a fanpage to see daily figures. Followers use the latest count in this period. Other totals include recorded activity only. A dash means unavailable.</p>
+ return `<p>${reelMode?'Expand a fanpage to verify the sum of lifetime metrics for reels published in the selected period. A dash means unavailable. Totals include only recorded values.':'Choose a fanpage to see daily account-wide figures. Followers use the latest count in this period. Other totals include recorded activity only. A dash means unavailable.'}</p>
  <div class="scroll"><table class="performance"><thead><tr><th scope="col">Fanpage</th>${headings}</tr></thead>
  <tbody>${rows}</tbody><tfoot><tr><th scope="row">Total</th>${cells(totals)}</tr></tfoot></table></div>`;
 }
