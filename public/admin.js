@@ -12,6 +12,7 @@ export function openAdmin(root,user){
  const retry=root.querySelector('[data-retry-admin]');
  retry.onclick=()=>update();
  let range='7',from='',to='',records=[],expanded='',timer;
+ let reportToday=new Date(Date.now()+19800000).toISOString().slice(0,10);
  async function api(action,data={}){
   const response=await fetch('/api/client-management',{method:'POST',headers:{'Content-Type':'application/json'},
    body:JSON.stringify({...data,action,idToken:await user.getIdToken()})});
@@ -50,7 +51,9 @@ export function openAdmin(root,user){
     action='list';
     message='Sync requested.';
    }
-   const result=await api(action,data);
+   const [first,last]=range==='custom'?[from,to]:period(range,reportToday);
+   const result=await api(action,{...data,from:first,to:last,overall:range==='overall'});
+   reportToday=result.today;
    records=result.rows;
    render(result);
    status.textContent=message;
@@ -65,21 +68,29 @@ export function openAdmin(root,user){
    if([401,403].includes(error.status))area.replaceChildren();
   }finally{area.inert=false}
  }
- function render({today,links,instagramReady,reels=[]}){
+ function render({today,links,instagramReady,reels=[],clients=[],from:reportFrom,to:reportTo}){
   const photos=Object.fromEntries(links.map(p=>[p.handle,p.photo]));
   const manual=links.filter(p=>p.manual);
   function controls(handle){
    const p=links.find(item=>item.handle===handle),h=esc(handle);
    return `<details class="page-settings" data-page="${h}" ${expanded===handle?'open':''}>
     <summary>${p.viewers.length?p.viewers.length+' viewer'+(p.viewers.length===1?'':'s'):'Private'} · Manage</summary>
-    <p>Anyone you grant access can view and export all analytics for @${h}.</p>
-    <form data-op="grant"><input type="hidden" name="handle" value="${h}"><input aria-label="Google email for @${h}" required type="email" name="email" placeholder="Google email"><button class="primary">Grant access</button></form>
-    ${p.viewers.map(email=>`<div class="line entry"><span>${esc(email)}</span><button data-action="revoke" data-handle="${h}" data-email="${esc(email)}">Revoke</button></div>`).join('')}
+    <p>Manage viewer access in Clients.</p>
+    ${p.viewers.map(email=>`<div class="entry">${esc(email)}</div>`).join('')}
     ${p.previous.length?`<p>Previous viewers without page access · ${p.previous.map(esc).join(', ')}</p>`:''}
     <div class="line">
     ${instagramReady?`<button data-action="instagramStart" data-handle="${h}">${p.oauth?'Reconnect':'Connect Instagram'}</button>`:''}
     <button data-action="removeGlobal" data-handle="${h}">Remove page</button></div>
    </details>`;
+  }
+  function clientForm(client){
+   const existing=!!client;
+   return `<form class="client-form" data-op="clientSave">
+    ${existing?'':'<input type="hidden" name="create" value="1">'}
+    <div class="client-fields"><label>Name<input name="name" required maxlength="160" value="${esc(client?.name)}" placeholder="Client name"></label>
+    <label>Google email<input name="email" type="email" required maxlength="254" value="${esc(client?.email)}" ${existing?'readonly':''} placeholder="Client email"></label></div>
+    <fieldset><legend>Assigned fanpages</legend><div class="client-page-list">${links.map(page=>`<label><input type="checkbox" name="handles" value="${esc(page.handle)}" ${client?.handles.includes(page.handle)?'checked':''}> @${esc(page.handle)}</label>`).join('')||'<span>No fanpages connected.</span>'}</div></fieldset>
+    <div class="line"><button class="primary">${existing?'Save access':'Add client'}</button>${existing?`<button type="button" data-action="clientRemove" data-email="${esc(client.email)}">Remove client</button>`:''}</div></form>`;
   }
   area.innerHTML=`<section class="library">
    <div class="line"><h2>Fanpage library <span class="count">${links.length}</span></h2>
@@ -87,7 +98,12 @@ export function openAdmin(root,user){
    <button data-action="list">Refresh</button></div>
    ${instagramReady?'<form data-op="instagramStart"><input required name="handle" maxlength="31" placeholder="@username" aria-label="Instagram username"><button class="primary">Connect Instagram</button></form>':'<p>Instagram login is unavailable.</p>'}
    <details><summary>Add a manual page</summary><form data-op="addGlobal"><input required name="handle" maxlength="31" placeholder="@username" aria-label="Manual page username"><button>Add page</button></form></details>
-   ${links.some(p=>p.previous.length)?'<p role="note">Previous sharing needs review. Open Manage on each page to grant access.</p>':''}
+   ${links.some(p=>p.previous.length)?'<p role="note">Previous sharing needs review. Assign pages in Clients.</p>':''}
+   </section>
+   <section class="clients-panel"><h2>Clients <span class="count">${clients.length}</span></h2>
+   <p>Assign fanpages to each client’s Google account for viewing and exporting analytics.</p>
+   <details class="client-record"><summary>Add client</summary>${clientForm(null)}</details>
+   ${clients.map(client=>`<details class="client-record"><summary><span>${esc(client.name)} <small>${esc(client.email)}</small></span><span class="count">${client.handles.length} pages</span></summary>${clientForm(client)}</details>`).join('')}
    </section>
    <section><div class="line"><h2>Fanpage reel performance</h2>
    <select aria-label="Performance period" id="admin-range">
@@ -113,19 +129,21 @@ export function openAdmin(root,user){
   const [start,end]=custom.querySelectorAll('input');
   const results=area.querySelector('.performance-results');
   picker.value=range;
-  function draw(){
+  custom.hidden=range!=='custom';
+  function changeRange(){
    range=picker.value;
    custom.hidden=range!=='custom';
    if(!custom.hidden){
     if(!start.validity.valid||!end.validity.valid||start.value>end.value){
-     results.textContent='Choose a valid date range ending today or earlier.';
+     status.textContent='Choose a valid date range ending today or earlier.';
      return;
     }
     from=start.value;
     to=end.value;
    }
-   const [first,lastDay]=custom.hidden?period(range,today):[from,to];
-   const summary=summarizeReels(reels,links.map(p=>p.handle),first,lastDay);
+   update();
+  }
+   const summary=summarizeReels(reels,links.map(p=>p.handle));
    results.innerHTML=performanceTable(summary,esc,true,p=>{
     const page=links.find(x=>x.handle===p);
     return `<div class="page-tools"><span>${page.manual?'Manual':page.syncing?'Syncing…':esc(page.status||'Waiting for sync')}${page.checked?' · '+new Date(page.checked).toLocaleString():''}</span>
@@ -134,11 +152,9 @@ export function openAdmin(root,user){
    },photos,true);
    enableBreakdowns(results);
    const account=area.querySelector('.account-results');
-   account.innerHTML=performanceTable(summarize(records,links.map(p=>p.handle),first,lastDay),esc,true,null,photos);
+   account.innerHTML=performanceTable(summarize(records,links.map(p=>p.handle),reportFrom,reportTo),esc,true,null,photos);
    enableBreakdowns(account);
-  }
-  picker.onchange=start.onchange=end.onchange=draw;
-  draw();
+  picker.onchange=start.onchange=end.onchange=changeRange;
  }
  area.addEventListener('toggle',e=>{
   const handle=e.target.dataset.page;
@@ -148,7 +164,8 @@ export function openAdmin(root,user){
  },true);
  area.onsubmit=e=>{
   e.preventDefault();
-  const data=Object.fromEntries(new FormData(e.target)),action=e.target.dataset.op;
+  const form=new FormData(e.target),data=Object.fromEntries(form),action=e.target.dataset.op;
+  if(action==='clientSave')data.handles=form.getAll('handles');
   if(action==='grant'&&!confirm('Share all analytics for @'+data.handle+' with '+data.email+'?'))return;
   if(action==='save'){
    for(const key of ['followers','views','likes','comments'])data[key]=Number(data[key]);
@@ -159,6 +176,7 @@ export function openAdmin(root,user){
  area.onclick=e=>{
   const {action,email,index,handle}=e.target.dataset;
   if(!action)return;
+  if(action==='clientRemove'&&!confirm('Remove '+email+' and revoke access to all assigned pages?'))return;
   if(action==='removeGlobal'&&!confirm('Remove @'+handle+', its login and all viewer access? Historical data will be kept.'))return;
   if(action==='revoke'&&!confirm('Revoke access to @'+handle+' for '+email+'?'))return;
   if(action==='remove'){

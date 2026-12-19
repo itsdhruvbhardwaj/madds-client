@@ -35,6 +35,7 @@ export function summarizeReels(records,handles=[],from='',to='9999-12-31'){
 
 const fmt=n=>n==null?'&mdash;':Number(n).toLocaleString('en-IN');
 const date=d=>new Date(d).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'});
+const readingTime=d=>d==='Publication'?d:d?new Date(d).toLocaleString('en-IN',{timeZone:'Asia/Kolkata',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})+' IST':'—';
 export function avatar(handle,photo,escape){
  const initials=handle.replace(/[._]/g,'').slice(0,2).toUpperCase()||'IG';
  const image=typeof photo==='string'&&photo.startsWith('https://')?
@@ -57,12 +58,12 @@ export function performanceTable({pages,totals},escape,admin=false,tools=null,ph
   const name='@'+escape(p.handle);
   const label=avatar(p.handle,photos[p.handle],escape)+name;
   const id=(reelMode?'reels-':'days-')+i;
-  const days=p.rows.map(r=>`<tr><th scope="row">${date(r.day)}</th>${cells(reelMode?{...r,reels:1}:r)}<td>${reelMode?`<a href="${escape(r.link)}" target="_blank" rel="noopener noreferrer">Open reel ↗</a>`:escape(r.source)} ${!reelMode&&admin&&r.source==='Manual'?'<button type="button" data-index="'+r.index+'" data-action="remove">Remove</button>':''}</td></tr>`).join('');
+  const days=p.rows.map(r=>`<tr><th scope="row">${date(r.day)}</th>${cells(reelMode?{...r,reels:1}:r)}<td>${reelMode?`<a href="${escape(r.link)}" target="_blank" rel="noopener noreferrer">Open reel ↗</a>${r.coverage?`<span>${escape(r.coverage)} · ${escape(readingTime(r.baseline))} – ${escape(readingTime(r.updated))}</span>`:''}`:escape(r.source)} ${!reelMode&&admin&&r.source==='Manual'?'<button type="button" data-index="'+r.index+'" data-action="remove">Remove</button>':''}</td></tr>`).join('');
   return `<tr class="page-summary"><th scope="row">${days?`<button type="button" class="page-toggle" aria-expanded="false" aria-controls="${id}">${label}</button>`:label}
 ${tools?tools(p.handle):''}</th>${cells(p)}</tr>
    ${days?`<tr id="${id}" class="page-days" hidden><td colspan="5"><div class="scroll"><table aria-label="${reelMode?'Reels':'Daily breakdown'} for ${name}"><thead><tr><th>${reelMode?'Published':'Date'} (IST)</th>${headings}<th>${reelMode?'Post':'Source'}</th></tr></thead><tbody>${days}</tbody>${reelMode?`<tfoot><tr><th scope="row">Total</th>${cells(p)}<td></td></tr></tfoot>`:''}</table></div></td></tr>`:''}`;
  }).join('');
- return `<p>${reelMode?'Expand a fanpage to verify the sum of lifetime metrics for reels published in the selected period. A dash means unavailable. Totals include only recorded values.':'Choose a fanpage to see daily account-wide figures. Followers use the latest count in this period. Other totals include recorded activity only. A dash means unavailable.'}</p>
+ return `<p>${reelMode?'Recorded gains across all reels, including older posts. Expand a fanpage to verify each reel and reading interval. A dash means insufficient readings. Totals cover available readings only.':'Choose a fanpage to see daily account-wide figures. Followers use the latest count in this period. Other totals include recorded activity only. A dash means unavailable.'}</p>
  <div class="scroll"><table class="performance"><thead><tr><th scope="col">Fanpage</th>${headings}</tr></thead>
  <tbody>${rows}</tbody><tfoot><tr><th scope="row">Total</th>${cells(totals)}</tr></tfoot></table></div>`;
 }

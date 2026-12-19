@@ -1,4 +1,4 @@
-import {period,summarize,summarizeReels,performanceTable,enableBreakdowns,sum} from './performance.js';
+import {period,summarize,summarizeReels,performanceTable,enableBreakdowns} from './performance.js';
 import {openAdmin,instagramReturn} from './admin.js';
 import {portalAuth} from './portal-auth.js';
 import {waitForFirebase} from './startup.js';
@@ -39,31 +39,32 @@ function render(){
  $('account').replaceChildren(new Option('All pages','',false,!handle),...available.map(h=>new Option('@'+h,h,false,h===handle)));
  $('from').max=$('to').max=today;
  $('from').value=from;$('to').value=to;
- const summary=summarizeReels(reels,report.pages,from,to);
+ const summary=summarizeReels(reels,report.pages);
  const accountInsights=summarize(daily,report.pages,from,to);
  const keys=['views','likes','comments'];
  const stats=r=>keys.map(k=>fmt(r[k]));
  $('metrics').innerHTML=['reels',...keys].map(k=>'<section><span>'+(k==='reels'?'Reels':'Reel '+k)+'</span><strong>'+fmt(summary.totals[k])+'</strong></section>').join('');
- const days=Object.groupBy(reels,r=>r.day);
- const values=Array.from({length:1+(Date.parse(to)-Date.parse(from))/86400000},(_,i)=>{
+ const days=new Map((report.gainDays||[]).map(row=>[row.day,row.views]));
+ const dateCount=1+(Date.parse(to)-Date.parse(from))/86400000;
+ const values=dateCount>366?[...days.entries()]:Array.from({length:dateCount},(_,i)=>{
   const day=new Date(Date.parse(from)+i*86400000).toISOString().slice(0,10);
-  return [day,days[day]?sum(days[day],'views'):null];
+  return [day,days.get(day)??null];
  });
  const max=Math.max(1,...values.map(v=>v[1]));
  $('period').textContent=date(from)+' – '+date(to)+' · IST';
  const compact=new Intl.NumberFormat('en-IN',{notation:'compact',maximumFractionDigits:1});
  $('chart').innerHTML=values.map(([day,n])=>{
-  const label=date(day)+' - '+fmt(n)+' lifetime views on reels published that day';
-  return '<div title="'+label+'" aria-label="'+label+'"><b>'+(n>=10000?compact.format(n):fmt(n))+'</b><i style="height:'+((n||0)*100/max)+'px"></i>'+date(day).slice(0,-5)+'</div>';
+  const label=date(day)+' - '+fmt(n)+' views gained by recorded readings';
+  return '<div title="'+label+'" aria-label="'+label+'"><b>'+(n>=10000?compact.format(n):fmt(n))+'</b><i style="height:'+(Math.max(0,n||0)*100/max)+'px"></i>'+date(day).slice(0,-5)+'</div>';
  }).join('');
  const missing=reels.filter(row=>keys.some(key=>row[key]==null)).length;
  const issues=(report.sync||[]).filter(row=>row.status!=='Synced');
- $('coverage').textContent=summary.totals.reels+' recorded reels · Lifetime metrics for reels published in this date range.'+(missing?' '+missing+' reels have incomplete metrics. Totals count available values only.':'')+(issues.length?' Some accounts have incomplete or unsuccessful syncs. Figures reflect stored readings.':'')+(to===today?' Today may be partial.':'');
+ $('coverage').textContent=summary.totals.reels+' tracked reels · Gains observed between readings during this period.'+(missing?' '+missing+' reels lack complete readings. Totals count available gains only.':'')+(issues.length?' Some accounts have incomplete or unsuccessful syncs.':'')+' The time before the first reading and after the latest is unmeasured.';
  for(const b of document.querySelectorAll('nav button'))b.setAttribute('aria-pressed',b.dataset.tab===tab);
  const cols=['Views','Likes','Comments'];
  $('tables').innerHTML='<article '+(tab==='pages'?'':'hidden')+'><h3>Fanpage reel performance</h3>'+performanceTable(summary,escape,false,null,report.photos,true)+'</article>'+
- '<article '+(tab==='daily'?'':'hidden')+'><h3>Account Insights</h3><p>Account-wide activity during the period, including content published outside it. These figures are separate from reel lifetime totals.</p>'+performanceTable(accountInsights,escape,false,null,report.photos)+'</article>'+
- table('reels','Reels published in range · lifetime metrics',['Published','Page',...cols,'Last updated','Post'],reels.map(r=>[date(r.day),'@'+escape(r.handle),...stats(r),escape(updated(r.updated)),'<a href="'+escape(r.link)+'" target="_blank" rel="noopener noreferrer">Open reel ↗</a>']),['Total',summary.totals.reels+' reels',...stats(summary.totals),'','']);
+ '<article '+(tab==='daily'?'':'hidden')+'><h3>Account Insights</h3><p>Account-wide activity during the period, including content published outside it. These figures are separate from recorded reel gains.</p>'+performanceTable(accountInsights,escape,false,null,report.photos)+'</article>'+
+ table('reels','Reel gains in selected dates',['Published','Page',...cols,'First reading','Last reading','Post'],reels.map(r=>[date(r.day),'@'+escape(r.handle),...stats(r),r.baseline==='Publication'?'Publication':escape(updated(r.baseline)),escape(updated(r.updated)),'<a href="'+escape(r.link)+'" target="_blank" rel="noopener noreferrer">Open reel ↗</a>']),['Total',summary.totals.reels+' reels',...stats(summary.totals),'','','']);
  enableBreakdowns($('tables'));
  const latest=(tab==='daily'?daily:reels).map(r=>r.updated).filter(Boolean).sort().at(-1);
  $('updated').textContent=latest?'Last '+(tab==='daily'?'account':'reel')+' record updated '+updated(latest):'No records available';
