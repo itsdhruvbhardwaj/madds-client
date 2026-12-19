@@ -1,5 +1,32 @@
 const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 
+export async function watchAppUpdates({worker,document,window,canReload,reload,schedule=setInterval}){
+ let controller=worker.controller,pending=false,checking=false,reloading=false;
+ function apply(){
+  if(!pending||reloading||document.hidden||!canReload())return;
+  reloading=true;
+  reload();
+ }
+ worker.addEventListener('controllerchange',()=>{
+  const next=worker.controller;
+  if(controller&&next&&next!==controller)pending=true;
+  controller=next;
+  apply();
+ });
+ const registration=await worker.register('/service-worker.js',{updateViaCache:'none'});
+ async function check(){
+  apply();
+  if(document.hidden||checking||reloading)return;
+  checking=true;
+  try{await registration.update()}catch{}finally{checking=false}
+ }
+ document.addEventListener('visibilitychange',check);
+ window.addEventListener('online',check);
+ schedule(check,60000);
+ schedule(apply,2000);
+ await check();
+}
+
 export async function waitForFirebase({fetcher=fetch,notify=()=>{},sleep=delay,timeout=120000}={}){
  const deadline=Date.now()+timeout;
  let attempt=0;

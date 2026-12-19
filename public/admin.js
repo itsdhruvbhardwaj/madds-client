@@ -1,4 +1,4 @@
-import {period,summarize,summarizeReels,performanceTable,enableBreakdowns,avatar,loadAvatars,reelScopeOptions,reelChoices,reelScopeNote,reelPages} from './performance.js';
+import {period,summarize,summarizeReels,performanceTable,enableBreakdowns,avatar,loadAvatars,reelScopeOptions,reelScopeNote} from './performance.js';
 const esc=value=>String(value??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 const callback=new URLSearchParams(location.search);
 export const instagramReturn=location.pathname==='/admin'&&(callback.has('code')||callback.has('error'));
@@ -12,7 +12,7 @@ export function openAdmin(root,user){
  const retry=root.querySelector('[data-retry-admin]');
  retry.onclick=()=>update();
  let range='7',from='',to='',records=[],expanded='',timer;
- let reelScope='all',reelKey='';
+ let reelScope='all';
  let reportToday=new Date(Date.now()+19800000).toISOString().slice(0,10);
  async function api(action,data={}){
   const response=await fetch('/api/client-management',{method:'POST',headers:{'Content-Type':'application/json'},
@@ -53,9 +53,8 @@ export function openAdmin(root,user){
     message='Sync requested.';
    }
    const [first,last]=range==='custom'?[from,to]:period(range,reportToday);
-   const result=await api(action,{...data,from:first,to:last,overall:range==='overall',reelScope,reelKey});
+   const result=await api(action,{...data,from:first,to:last,overall:range==='overall',reelScope});
    reelScope=result.reelScope||'all';
-   reelKey=result.reelKey||'';
    reportToday=result.today;
    records=result.rows;
    render(result);
@@ -114,7 +113,7 @@ export function openAdmin(root,user){
     <option value="overall">Overall</option><option value="1">Today</option><option value="yesterday">Yesterday</option>
     <option value="7">Last 7 days</option><option value="30">Last 30 days</option><option value="custom">Custom dates</option>
    </select></div>
-   <div class="reel-filter"><select id="admin-reel-scope" aria-label="Reel scope">${reelScopeOptions}</select><select id="admin-specific-reel" aria-label="Select reel" hidden>${reelChoices(result.reelOptions||[],esc)}</select></div>
+   <div class="reel-filter"><select id="admin-reel-scope" aria-label="Reel scope">${reelScopeOptions}</select></div>
    <p>${esc(reelScopeNote(reelScope,result.unranked))}</p>
    <div class="line custom-period" hidden>
     <label>From<input type="date" max="${today}" value="${from||period('7',today)[0]}" required></label>
@@ -135,12 +134,9 @@ export function openAdmin(root,user){
   const [start,end]=custom.querySelectorAll('input');
   const results=area.querySelector('.performance-results');
   picker.value=range;
-  const scopePicker=area.querySelector('#admin-reel-scope'),reelPicker=area.querySelector('#admin-specific-reel');
+  const scopePicker=area.querySelector('#admin-reel-scope');
   scopePicker.value=reelScope;
-  reelPicker.value=reelKey;
-  reelPicker.hidden=reelScope!=='specific';
   scopePicker.onchange=()=>{reelScope=scopePicker.value;update()};
-  reelPicker.onchange=()=>{reelKey=reelPicker.value;update()};
   custom.hidden=range!=='custom';
   function changeRange(){
    range=picker.value;
@@ -155,7 +151,7 @@ export function openAdmin(root,user){
    }
    update();
   }
-   const summary=summarizeReels(reels,reelPages(result,links.map(p=>p.handle)));
+   const summary=summarizeReels(reels,links.map(p=>p.handle));
    results.innerHTML=performanceTable(summary,esc,true,p=>{
     const page=links.find(x=>x.handle===p);
     return `<div class="page-tools"><span>${page.manual?'Manual':page.syncing?'Syncing…':esc(page.status||'Waiting for sync')}${page.checked?' · '+new Date(page.checked).toLocaleString():''}</span>

@@ -36,16 +36,23 @@ export function summarizeReels(records,handles=[],from='',to='9999-12-31'){
 const fmt=n=>n==null?'&mdash;':Number(n).toLocaleString('en-IN');
 const date=d=>new Date(d).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'});
 const readingTime=d=>d==='Publication'?d:d?new Date(d).toLocaleString('en-IN',{timeZone:'Asia/Kolkata',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})+' IST':'—';
-export const reelScopeOptions='<option value="all">All reels</option><option value="latest">Latest reel</option><option value="latest5">Latest 5 reels</option><option value="specific">Specific reel</option>';
-export function reelChoices(options,escape){
- return options.map(row=>`<option value="${escape(row.key)}">@${escape(row.handle)} · ${escape(row.published_at?readingTime(row.published_at):date(row.day))} · ${escape(String(row.link||row.media).split('/').filter(Boolean).at(-1))}</option>`).join('');
-}
+export const reelScopeOptions='<option value="all">All reels</option><option value="latest">Latest reel</option><option value="latest5">Latest 5 reels</option>';
 export function reelScopeNote(scope,unranked=[]){
- const description=scope==='latest'?'Newest reel per fanpage as of the end date.':scope==='latest5'?'Five newest reels per fanpage as of the end date.':scope==='specific'?'Selected reel only.':'All reels, including older posts.';
+ const description=scope==='latest'?'Newest reel per fanpage as of the end date.':scope==='latest5'?'Five newest reels per fanpage as of the end date.':'All reels, including older posts.';
  return description+(unranked.length?' Exact publication order is unavailable for '+unranked.length+' fanpage(s). Sync again to update it.':'');
 }
-export function reelPages(report,handles){
- return report.reelScope==='specific'?handles.filter(handle=>report.reelOptions?.some(row=>row.key===report.reelKey&&row.handle===handle)):handles;
+export function chartSeries(gainDays,from,to){
+ const days=new Map(gainDays.map(row=>[row.day,row.views]));
+ const count=1+(Date.parse(to)-Date.parse(from))/86400000;
+ const entries=count>366?[...days.entries()].sort(([a],[b])=>a.localeCompare(b)):Array.from({length:count},(_,i)=>{
+  const day=new Date(Date.parse(from)+i*86400000).toISOString().slice(0,10);
+  return [day,days.get(day)??null];
+ });
+ const available=entries.filter(([,value])=>value!=null);
+ const first=available[0]?.[0];
+ const missing=count-available.length;
+ const note=first?'First recorded reel view gains in this range: '+date(first)+'.'+(missing?' '+missing+' day'+(missing===1?'':'s')+' without measured view gains.':''):'No measured reel view gains in this range.';
+ return {entries,note};
 }
 export function avatar(handle,photo,escape){
  const initials=handle.replace(/[._]/g,'').slice(0,2).toUpperCase()||'IG';

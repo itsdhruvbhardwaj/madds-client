@@ -46,6 +46,7 @@ strong{display:block;font-size:clamp(22px,3vw,34px);letter-spacing:-.04em;font-v
 #chart{display:flex;overflow:auto;margin:10px 0 0;gap:8px;font-size:12px;text-align:center;background:repeating-linear-gradient(0deg,transparent 0 39px,var(--line) 39px 40px)}
 #chart div{display:flex;flex-direction:column;justify-content:end;align-items:center;flex:1 0 52px;height:148px;white-space:nowrap}
 #chart i{background:linear-gradient(#51adff,#1467db);width:70%;max-width:58px;border-radius:6px 6px 0 0;margin:6px auto;min-height:1px}
+#chart i.no-reading{background:transparent;min-height:1px}
 #coverage{margin-bottom:0;font-size:13px}
 nav{border-bottom:1px solid var(--line);padding-bottom:8px;gap:4px}
 nav button{border:0}
@@ -170,7 +171,6 @@ body:has(#management:not([hidden])) header div{height:60px}
  #title{margin:0;min-width:0;font-size:clamp(24px,3vw,32px)}
  #filters{max-width:100%}
  #filters [hidden],.reel-filter [hidden]{display:none}
- #specific-reel{max-width:280px}
  #filters label{gap:6px}
  #filters:not(:has(#range option[value=custom]:checked)) :is(label,button){display:none}
  #account{max-width:260px;text-overflow:ellipsis}
@@ -201,7 +201,6 @@ body:has(#management:not([hidden])) header div{height:60px}
  #dashboard footer button{flex:1}
  #dashboard .page-toggle{padding-inline:0}
  #reel-scope{grid-column:1/-1}
- #specific-reel{grid-column:1/-1;max-width:100%}
  #tables table{min-width:300px}
  #tables :is(th,td){padding:7px 4px;font-size:11px}
  #tables thead th{font-size:10px}

@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {summarize,summarizeReels,period,performanceTable,reelTable,reelPages} from '../public/performance.js';
+import {summarize,summarizeReels,period,performanceTable,reelTable,reelScopeOptions,chartSeries} from '../public/performance.js';
 
 test('reel totals match individual reels across fanpages and exclude account Insights',()=>{
  const reels=[
@@ -58,12 +58,20 @@ test('fanpages show initials with an optional profile image',()=>{
 
 test('individual reel table includes the page photo, linked reel, metrics, and matching totals',()=>{
  const reel={handle:'fan',media:'1',day:'2026-12-19',views:400,likes:12,comments:3,link:'https://www.instagram.com/reel/example/'};
- const report={reels:[reel],photos:{fan:'https://example.com/photo'},reelScope:'specific',reelKey:'one',reelOptions:[{key:'one',handle:'fan'}]};
- assert.deepEqual(reelPages(report,['fan','other']),['fan']);
+ const report={reels:[reel],photos:{fan:'https://example.com/photo'}};
  const html=reelTable(report,summarizeReels(report.reels).totals,String);
  assert.match(html,/Fanpage \/ Reel/);
  assert.match(html,/@fan/);
  assert.match(html,/https:\/\/example.com\/photo/);
  assert.match(html,/Total \(1 reels\)/);
  assert.match(html,/<td>400<\/td>/);
+});
+test('reel scope excludes individual selection and chart distinguishes zero from missing history',()=>{
+ assert.doesNotMatch(reelScopeOptions,/specific/i);
+ assert.match(reelScopeOptions,/Latest 5 reels/);
+ const data=chartSeries([{day:'2026-12-19',views:182},{day:'2026-12-20',views:0}],'2026-12-17','2026-12-20');
+ assert.deepEqual(data.entries,[['2026-12-17',null],['2026-12-18',null],['2026-12-19',182],['2026-12-20',0]]);
+ assert.match(data.note,/19 Dec 2026/);
+ assert.match(data.note,/2 days without measured view gains/);
+ assert.match(chartSeries([],'2026-12-01','2026-12-19').note,/No measured reel view gains/);
 });
