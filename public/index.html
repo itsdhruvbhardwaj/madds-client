@@ -1,15 +1,16 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Madds Client · Fanpage insights</title><link rel="icon" href="/brand.png"><link rel="stylesheet" href="/style.css"></head>
+<title>Madds Client</title><meta name="theme-color" content="#ffffff"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Madds Client">
+<link rel="manifest" href="/manifest.webmanifest"><link rel="icon" href="/icon-192.png"><link rel="apple-touch-icon" href="/icon-192.png"><link rel="stylesheet" href="/style.css"></head>
 <body><header><div><img src="/brand.png" alt="Madds">Client <button id="theme" aria-label="Switch color theme">◐</button><button hidden id="out">Sign out</button></div></header>
 <main>
 <section id="picker" hidden><small>MADDS CLIENT</small><h1>Choose a portal</h1>
-<a href="/client">Client portal <span>View fanpage insights and download reports</span></a>
-<a href="/admin">Admin portal <span>Manage access, fanpages and reporting</span></a></section>
+<a href="/client?choose=1">Client portal <span>View fanpage insights and download reports</span></a>
+<a href="/admin?choose=1">Admin portal <span>Manage access, fanpages and reporting</span></a></section>
 <section id="login" hidden><small>MADDS CLIENT &nbsp; / &nbsp; CLIENT PORTAL</small>
 <h1>Fanpage insights</h1><p>Sign in with the Google account with access to your fanpages.</p>
-<button class="primary" id="signin" disabled>Continue with Google</button><p><a href="/">Switch portal</a></p></section>
-<p role="alert" id="notice"></p>
+<button class="primary" id="signin" disabled>Continue with Google</button><p id="login-status" role="status" aria-live="polite">Preparing secure sign-in…</p><button hidden id="retry-login" type="button">Retry connection</button><p><a href="/">Switch portal</a></p></section>
+<p role="alert" id="notice"></p><button hidden id="retry-report" type="button">Retry report</button>
 <div hidden id="management"></div><div hidden id="dashboard">
 <div class="report-head"><h1 id="title"></h1>
 <form id="filters">

@@ -1,16 +1,22 @@
 import {period,summarize,summarizeReels,performanceTable,enableBreakdowns,sum} from './performance.js';
 import {openAdmin,instagramReturn} from './admin.js';
 import {portalAuth} from './portal-auth.js';
+import {waitForFirebase} from './startup.js';
 const $=id=>document.getElementById(id);
 const fmt=n=>n==null?'—':Number(n).toLocaleString('en-IN');
 const date=d=>new Date(d).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'});
 const updated=d=>d?new Date(d).toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})+' IST':'—';
 const escape=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 let auth,report,tab='pages',generation=0;
+const lastPortalKey='madds-client-last-portal';
+const route=location.pathname;
+const params=new URLSearchParams(location.search);
+if('serviceWorker' in navigator)navigator.serviceWorker.register('/service-worker.js').catch(()=>{});
 document.documentElement.dataset.theme=localStorage.theme|| (matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');
 $('theme').onclick=()=>localStorage.theme=document.documentElement.dataset.theme=document.documentElement.dataset.theme==='dark'?'light':'dark';
 $('print').onclick=()=>window.print();
 $('excel').onclick=()=>load(true);
+$('retry-report').onclick=()=>load();
 $('account').onchange=()=>load();
 $('filters').onsubmit=e=>{e.preventDefault();load()};
 $('from').oninput=$('to').oninput=()=>{$('range').value='custom'};
@@ -65,12 +71,15 @@ function render(){
 }
 async function load(excel=false){
  const version=++generation;
- $('busy').hidden=false;$('notice').textContent='';
+ $('busy').hidden=false;$('notice').textContent='';$('retry-report').hidden=true;
  try{
   const params=report?{handle:excel?report.handle:$('account').value,from:excel?report.from:$('from').value,to:excel?report.to:$('to').value}:{};
   if(report&&(excel?report.overall:$('range').value==='overall'))params.overall=true;
-  const response=await fetch('/api/client-report',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...params,idToken:await auth.currentUser.getIdToken(),excel})});
-  if(!response.ok)throw Object.assign(Error((await response.json()).error),{status:response.status});
+  const user=auth.currentUser;
+  const send=async force=>fetch('/api/client-report',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...params,idToken:await user.getIdToken(force),excel})});
+  let response=await send(false);
+  if(response.status===401&&auth.currentUser===user)response=await send(true);
+  if(!response.ok)throw Object.assign(Error((await response.json().catch(()=>null))?.error||'The reporting service is temporarily unavailable.'),{status:response.status});
   const result=excel?await response.blob():await response.json();
   if(version!==generation)return;
   if(excel){
@@ -84,39 +93,64 @@ async function load(excel=false){
   if([401,403].includes(e.status)){report=null;$('dashboard').hidden=true}
   if(report){render();$('range').value='custom'}
   $('notice').textContent=e.message+' Try again or sign out.';
+  $('retry-report').hidden=!auth?.currentUser;
  }finally{if(version===generation)$('busy').hidden=true}
 }
 const adminMode=location.pathname==='/admin';
-if(location.pathname==='/'){
- $('picker').hidden=false;
-}else try{
+if(route==='/'){
+ const last=localStorage.getItem(lastPortalKey);
+ if(params.get('launch')==='1'&&['admin','client'].includes(last))location.replace('/'+last);
+ else{
+  $('picker').hidden=false;
+  // Wake the API while the visitor chooses a portal.
+  waitForFirebase().catch(()=>{});
+ }
+}else{
+ const choose=params.get('choose')==='1';
+ if(choose)history.replaceState(null,'',route);
  if(adminMode){
-  document.title='Madds Client | Administration';
   $('login').querySelector('small').textContent='MADDS CLIENT / ADMIN PORTAL';
   $('login').querySelector('h1').textContent='Administration';
   $('login').querySelector('p').textContent='Use your authorized Google account to manage fanpage reporting.';
  }
  $('login').hidden=false;
- const config=await (await fetch('/api/firebase-config')).json();
- if(!config.firebase)throw Error(config.error||'Google sign-in is not configured on Madds Socials.');
+ let initializing=false;
+ async function initializeLogin(){
+ if(initializing)return;
+ initializing=true;
+ $('signin').disabled=true;
+ $('retry-login').hidden=true;
+ $('login-status').textContent='Preparing secure sign-in…';
+ try{
+ const config=await waitForFirebase({notify:message=>{$('login-status').textContent=message}});
  const {initializeApp}=await import('https://www.gstatic.com/firebasejs/12.6.0/firebase-app.js');
  const sdk=await import('https://www.gstatic.com/firebasejs/12.6.0/firebase-auth.js');
  const {onAuthStateChanged,signOut}=sdk;
  const session=await portalAuth(sdk,initializeApp,config.firebase,{
-  adminMode,instagramReturn,reload:performance.getEntriesByType('navigation')[0]?.type==='reload'
+  adminMode,instagramReturn,choose
  });
  auth=session.auth;
- window.addEventListener('pageshow',event=>{if(event.persisted)signOut(auth)});
  $('signin').disabled=false;
- $('signin').onclick=()=>session.chooseAccount().catch(()=>{$('notice').textContent='Sign-in was interrupted. Allow pop-ups and try again.'});
- $('out').onclick=()=>signOut(auth);
+ $('login-status').textContent='';
+ $('signin').onclick=async()=>{
+  $('signin').disabled=true;
+  $('login-status').textContent='Opening Google account selection…';
+  try{await session.chooseAccount()}
+  catch(error){$('login-status').textContent='Sign-in was interrupted. Allow pop-ups and try again.'}
+  finally{$('signin').disabled=false}
+ };
+ $('out').onclick=async()=>{
+  if(localStorage.getItem(lastPortalKey)===(adminMode?'admin':'client'))localStorage.removeItem(lastPortalKey);
+  await signOut(auth);
+ };
  onAuthStateChanged(auth,user=>{
   generation++;report=null;
-  $('dashboard').hidden=true;$('busy').hidden=true;
+  $('dashboard').hidden=true;$('busy').hidden=true;$('retry-report').hidden=true;
   $('login').hidden=!!user;$('out').hidden=!user;$('notice').textContent='';
   $('range').value='7';
   $('management').hidden=true;
   $('management').replaceChildren();
+  if(user)localStorage.setItem(lastPortalKey,adminMode?'admin':'client');
   if(user&&adminMode){
    const root=document.createElement('div');
    $('management').append(root);
@@ -124,4 +158,11 @@ if(location.pathname==='/'){
    openAdmin(root,user);
   }else if(user)load();
  });
-}catch(error){$('notice').textContent=error.message}
+ }catch(error){
+  $('login-status').textContent=error.message;
+  $('retry-login').hidden=false;
+ }finally{initializing=false}
+ }
+ $('retry-login').onclick=initializeLogin;
+ initializeLogin();
+}

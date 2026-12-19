@@ -5,9 +5,9 @@ import {portalAuth} from '../public/portal-auth.js';
 function fixture(){
  const apps=new Map();
  const sdk={
-  browserSessionPersistence:'session',browserPopupRedirectResolver:'popup',
+  browserLocalPersistence:'local',browserSessionPersistence:'session',browserPopupRedirectResolver:'popup',
   initializeAuth(name,options){
-   assert.deepEqual(options,{persistence:'session',popupRedirectResolver:'popup'});
+   assert.deepEqual(options,{persistence:['local','session'],popupRedirectResolver:'popup'});
    if(!apps.has(name))apps.set(name,{currentUser:null,async authStateReady(){}});
    return apps.get(name);
   },
@@ -29,14 +29,16 @@ for(const first of [true,false]){
   assert.notEqual(b.auth,a.auth);
   assert.equal(b.auth.currentUser,null);
   await b.chooseAccount();
-  assert.equal((await open(first)).auth.currentUser,null);
+  assert.ok((await open(first)).auth.currentUser);
+  assert.equal((await open(first,{choose:true})).auth.currentUser,null);
   assert.ok(b.auth.currentUser);
  });
 }
-test('reload and Instagram callback retain the correct admin session',async()=>{
+test('ordinary navigation, app restart and Instagram callback retain the correct session',async()=>{
  const open=fixture();
  await (await open(true)).chooseAccount();
  assert.ok((await open(true,{reload:true})).auth.currentUser);
  assert.ok((await open(true,{instagramReturn:true})).auth.currentUser);
- assert.equal((await open(true)).auth.currentUser,null);
+ assert.ok((await open(true)).auth.currentUser);
+ assert.equal((await open(true,{choose:true})).auth.currentUser,null);
 });

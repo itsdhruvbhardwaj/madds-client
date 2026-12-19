@@ -7,8 +7,10 @@ if(instagramReturn)history.replaceState(null,'','/admin');
 export function openAdmin(root,user){
  root.innerHTML=`<small>MADDS CLIENT / ADMIN</small>
  <div class="line"><h1>Fanpage analytics</h1><a href="/">Switch portal</a></div>
- <p class="admin-email">${esc(user.email)}</p><p role="status"></p><div class="workspace"></div>`;
+ <p class="admin-email">${esc(user.email)}</p><p role="status"></p><button type="button" data-retry-admin hidden>Retry connection</button><div class="workspace"></div>`;
  const status=root.querySelector('[role=status]'),area=root.querySelector('.workspace');
+ const retry=root.querySelector('[data-retry-admin]');
+ retry.onclick=()=>update();
  let range='7',from='',to='',records=[],expanded='',timer;
  async function api(action,data={}){
   const response=await fetch('/api/client-management',{method:'POST',headers:{'Content-Type':'application/json'},
@@ -21,6 +23,7 @@ export function openAdmin(root,user){
   if(area.inert)return;
   clearTimeout(timer);
   area.inert=true;
+  retry.hidden=true;
   status.textContent='Loading…';
   try{
    let message=action==='list'?'':'Changes saved.';
@@ -58,6 +61,7 @@ export function openAdmin(root,user){
    },4000);
   }catch(error){
    status.textContent=error.message;
+   retry.hidden=false;
    if([401,403].includes(error.status))area.replaceChildren();
   }finally{area.inert=false}
  }
