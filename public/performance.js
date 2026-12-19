@@ -36,6 +36,17 @@ export function summarizeReels(records,handles=[],from='',to='9999-12-31'){
 const fmt=n=>n==null?'&mdash;':Number(n).toLocaleString('en-IN');
 const date=d=>new Date(d).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'});
 const readingTime=d=>d==='Publication'?d:d?new Date(d).toLocaleString('en-IN',{timeZone:'Asia/Kolkata',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})+' IST':'—';
+export const reelScopeOptions='<option value="all">All reels</option><option value="latest">Latest reel</option><option value="latest5">Latest 5 reels</option><option value="specific">Specific reel</option>';
+export function reelChoices(options,escape){
+ return options.map(row=>`<option value="${escape(row.key)}">@${escape(row.handle)} · ${escape(row.published_at?readingTime(row.published_at):date(row.day))} · ${escape(String(row.link||row.media).split('/').filter(Boolean).at(-1))}</option>`).join('');
+}
+export function reelScopeNote(scope,unranked=[]){
+ const description=scope==='latest'?'Newest reel per fanpage as of the end date.':scope==='latest5'?'Five newest reels per fanpage as of the end date.':scope==='specific'?'Selected reel only.':'All reels, including older posts.';
+ return description+(unranked.length?' Exact publication order is unavailable for '+unranked.length+' fanpage(s). Sync again to update it.':'');
+}
+export function reelPages(report,handles){
+ return report.reelScope==='specific'?handles.filter(handle=>report.reelOptions?.some(row=>row.key===report.reelKey&&row.handle===handle)):handles;
+}
 export function avatar(handle,photo,escape){
  const initials=handle.replace(/[._]/g,'').slice(0,2).toUpperCase()||'IG';
  const image=typeof photo==='string'&&photo.startsWith('https://')?
@@ -48,6 +59,12 @@ export function loadAvatars(root){
   if(image.complete&&image.naturalWidth)image.onload();
  }
 }
+const readingDetails=(row,escape)=>row.coverage?`<details class="reading-details"><summary>Readings</summary><span>${escape(row.coverage)} · ${escape(readingTime(row.baseline))} – ${escape(readingTime(row.updated))}</span></details>`:'';
+export function reelTable({reels,photos},totals,escape){
+ const cells=row=>['views','likes','comments'].map(key=>`<td>${fmt(row[key])}</td>`).join('');
+ if(!reels.length)return '<p>No reels for this selection.</p>';
+ return `<div class="scroll"><table class="reel-table"><thead><tr><th scope="col">Fanpage / Reel</th><th scope="col">Views</th><th scope="col">Likes</th><th scope="col">Comments</th></tr></thead><tbody>${reels.map(row=>`<tr><th scope="row"><div class="page-identity">${avatar(row.handle,photos?.[row.handle],escape)}<span>@${escape(row.handle)}</span></div><div class="reel-meta">${date(row.day)} · <a href="${escape(row.link)}" target="_blank" rel="noopener noreferrer">Open reel ↗</a>${readingDetails(row,escape)}</div></th>${cells(row)}</tr>`).join('')}</tbody><tfoot><tr><th scope="row">Total (${totals.reels} reels)</th>${cells(totals)}</tr></tfoot></table></div>`;
+}
 export function performanceTable({pages,totals},escape,admin=false,tools=null,photos={},reelMode=false){
  if(!pages.length)return '<p>No fanpages for this period.</p>';
  const columns=reelMode?['reels','views','likes','comments']:metrics;
@@ -56,14 +73,14 @@ export function performanceTable({pages,totals},escape,admin=false,tools=null,ph
  const headings=names.map(label=>'<th scope="col">'+label+'</th>').join('');
  const rows=pages.map((p,i)=>{
   const name='@'+escape(p.handle);
-  const label=avatar(p.handle,photos[p.handle],escape)+name;
+  const label=`<span class="page-identity">${avatar(p.handle,photos[p.handle],escape)}<span>${name}</span></span>`;
   const id=(reelMode?'reels-':'days-')+i;
-  const days=p.rows.map(r=>`<tr><th scope="row">${date(r.day)}</th>${cells(reelMode?{...r,reels:1}:r)}<td>${reelMode?`<a href="${escape(r.link)}" target="_blank" rel="noopener noreferrer">Open reel ↗</a>${r.coverage?`<span>${escape(r.coverage)} · ${escape(readingTime(r.baseline))} – ${escape(readingTime(r.updated))}</span>`:''}`:escape(r.source)} ${!reelMode&&admin&&r.source==='Manual'?'<button type="button" data-index="'+r.index+'" data-action="remove">Remove</button>':''}</td></tr>`).join('');
+  const days=p.rows.map(r=>reelMode?`<tr><th scope="row">${date(r.day)} <div class="reel-meta"><a href="${escape(r.link)}" target="_blank" rel="noopener noreferrer">Open reel ↗</a>${readingDetails(r,escape)}</div></th>${['views','likes','comments'].map(key=>`<td>${fmt(r[key])}</td>`).join('')}</tr>`:`<tr><th scope="row">${date(r.day)}</th>${cells(r)}<td>${escape(r.source)} ${admin&&r.source==='Manual'?'<button type="button" data-index="'+r.index+'" data-action="remove">Remove</button>':''}</td></tr>`).join('');
   return `<tr class="page-summary"><th scope="row">${days?`<button type="button" class="page-toggle" aria-expanded="false" aria-controls="${id}">${label}</button>`:label}
 ${tools?tools(p.handle):''}</th>${cells(p)}</tr>
-   ${days?`<tr id="${id}" class="page-days" hidden><td colspan="5"><div class="scroll"><table aria-label="${reelMode?'Reels':'Daily breakdown'} for ${name}"><thead><tr><th>${reelMode?'Published':'Date'} (IST)</th>${headings}<th>${reelMode?'Post':'Source'}</th></tr></thead><tbody>${days}</tbody>${reelMode?`<tfoot><tr><th scope="row">Total</th>${cells(p)}<td></td></tr></tfoot>`:''}</table></div></td></tr>`:''}`;
+   ${days?`<tr id="${id}" class="page-days" hidden><td colspan="5"><div class="scroll"><table aria-label="${reelMode?'Reels':'Daily breakdown'} for ${name}"><thead><tr><th>${reelMode?'Reel':'Date'} (IST)</th>${reelMode?'<th>Views</th><th>Likes</th><th>Comments</th>':headings+'<th>Source</th>'}</tr></thead><tbody>${days}</tbody>${reelMode?`<tfoot><tr><th scope="row">Total</th>${['views','likes','comments'].map(key=>`<td>${fmt(p[key])}</td>`).join('')}</tr></tfoot>`:''}</table></div></td></tr>`:''}`;
  }).join('');
- return `<p>${reelMode?'Recorded gains across all reels, including older posts. Expand a fanpage to verify each reel and reading interval. A dash means insufficient readings. Totals cover available readings only.':'Choose a fanpage to see daily account-wide figures. Followers use the latest count in this period. Other totals include recorded activity only. A dash means unavailable.'}</p>
+ return `<p>${reelMode?'Recorded gains for selected reels. Expand a fanpage to verify individual reels. A dash means insufficient readings.':'Expand a fanpage for daily account insights. Followers use the latest count. A dash means unavailable.'}</p>
  <div class="scroll"><table class="performance"><thead><tr><th scope="col">Fanpage</th>${headings}</tr></thead>
  <tbody>${rows}</tbody><tfoot><tr><th scope="row">Total</th>${cells(totals)}</tr></tfoot></table></div>`;
 }

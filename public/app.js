@@ -1,4 +1,4 @@
-import {period,summarize,summarizeReels,performanceTable,enableBreakdowns} from './performance.js';
+import {period,summarize,summarizeReels,performanceTable,enableBreakdowns,reelScopeOptions,reelChoices,reelScopeNote,reelPages,reelTable} from './performance.js';
 import {openAdmin,instagramReturn} from './admin.js';
 import {portalAuth} from './portal-auth.js';
 import {waitForFirebase} from './startup.js';
@@ -11,13 +11,26 @@ let auth,report,tab='pages',generation=0;
 const lastPortalKey='madds-client-last-portal';
 const route=location.pathname;
 const params=new URLSearchParams(location.search);
-if('serviceWorker' in navigator)navigator.serviceWorker.register('/service-worker.js').catch(()=>{});
+if('serviceWorker' in navigator){
+ const previousController=navigator.serviceWorker.controller;
+ navigator.serviceWorker.addEventListener('controllerchange',()=>{
+  if(previousController&&route==='/client')location.reload();
+ },{once:true});
+ navigator.serviceWorker.register('/service-worker.js').then(registration=>{
+  const check=()=>registration.update().catch(()=>{});
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)check()});
+  check();
+ }).catch(()=>{});
+}
 document.documentElement.dataset.theme=localStorage.theme|| (matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');
 $('theme').onclick=()=>localStorage.theme=document.documentElement.dataset.theme=document.documentElement.dataset.theme==='dark'?'light':'dark';
 $('print').onclick=()=>window.print();
 $('excel').onclick=()=>load(true);
 $('retry-report').onclick=()=>load();
-$('account').onchange=()=>load();
+$('account').onchange=()=>{$('specific-reel').value='';load()};
+$('reel-scope').innerHTML=reelScopeOptions;
+$('reel-scope').onchange=()=>load();
+$('specific-reel').onchange=()=>load();
 $('filters').onsubmit=e=>{e.preventDefault();load()};
 $('from').oninput=$('to').oninput=()=>{$('range').value='custom'};
 $('range').onchange=()=>{
@@ -27,22 +40,19 @@ $('range').onchange=()=>{
  load();
 };
 for(const button of document.querySelectorAll('nav button'))button.onclick=()=>{tab=button.dataset.tab;render()};
-function table(key,title,headings,rows,totals=null){
- return '<article '+(tab===key?'':'hidden')+'><h3>'+title+'</h3>'+(rows.length?
- '<div class="scroll"><table><thead><tr>'+headings.map(h=>'<th>'+h+'</th>').join('')+'</tr></thead><tbody>'+
- rows.map(row=>'<tr>'+row.map((v,i)=>'<td data-label="'+headings[i]+'">'+v+'</td>').join('')+'</tr>').join('')+'</tbody>'+(totals?'<tfoot><tr>'+totals.map((v,i)=>'<td data-label="'+headings[i]+'">'+v+'</td>').join('')+'</tr></tfoot>':'')+'</table></div>':
- '<p>No records for these dates.</p>')+'</article>';
-}
 function render(){
  const {daily,reels,available,handle,from,to,today}=report;
  $('title').textContent=handle?'@'+handle:'Fanpage analytics';
  $('account').replaceChildren(new Option('All pages','',false,!handle),...available.map(h=>new Option('@'+h,h,false,h===handle)));
  $('from').max=$('to').max=today;
  $('from').value=from;$('to').value=to;
- const summary=summarizeReels(reels,report.pages);
+ $('reel-scope').value=report.reelScope||'all';
+ $('specific-reel').innerHTML=reelChoices(report.reelOptions||[],escape);
+ $('specific-reel').value=report.reelKey||'';
+ $('specific-reel').hidden=report.reelScope!=='specific';
+ const summary=summarizeReels(reels,reelPages(report,report.pages));
  const accountInsights=summarize(daily,report.pages,from,to);
  const keys=['views','likes','comments'];
- const stats=r=>keys.map(k=>fmt(r[k]));
  $('metrics').innerHTML=['reels',...keys].map(k=>'<section><span>'+(k==='reels'?'Reels':'Reel '+k)+'</span><strong>'+fmt(summary.totals[k])+'</strong></section>').join('');
  const days=new Map((report.gainDays||[]).map(row=>[row.day,row.views]));
  const dateCount=1+(Date.parse(to)-Date.parse(from))/86400000;
@@ -59,12 +69,11 @@ function render(){
  }).join('');
  const missing=reels.filter(row=>keys.some(key=>row[key]==null)).length;
  const issues=(report.sync||[]).filter(row=>row.status!=='Synced');
- $('coverage').textContent=summary.totals.reels+' tracked reels · Gains observed between readings during this period.'+(missing?' '+missing+' reels lack complete readings. Totals count available gains only.':'')+(issues.length?' Some accounts have incomplete or unsuccessful syncs.':'')+' The time before the first reading and after the latest is unmeasured.';
+ $('coverage').textContent=reelScopeNote(report.reelScope||'all',report.unranked)+' Gains observed between readings.'+(missing?' '+missing+' reels lack complete readings.':'')+(issues.length?' Some accounts have incomplete syncs.':'')+' Activity outside the recorded readings is unmeasured.';
  for(const b of document.querySelectorAll('nav button'))b.setAttribute('aria-pressed',b.dataset.tab===tab);
- const cols=['Views','Likes','Comments'];
  $('tables').innerHTML='<article '+(tab==='pages'?'':'hidden')+'><h3>Fanpage reel performance</h3>'+performanceTable(summary,escape,false,null,report.photos,true)+'</article>'+
  '<article '+(tab==='daily'?'':'hidden')+'><h3>Account Insights</h3><p>Account-wide activity during the period, including content published outside it. These figures are separate from recorded reel gains.</p>'+performanceTable(accountInsights,escape,false,null,report.photos)+'</article>'+
- table('reels','Reel gains in selected dates',['Published','Page',...cols,'First reading','Last reading','Post'],reels.map(r=>[date(r.day),'@'+escape(r.handle),...stats(r),r.baseline==='Publication'?'Publication':escape(updated(r.baseline)),escape(updated(r.updated)),'<a href="'+escape(r.link)+'" target="_blank" rel="noopener noreferrer">Open reel ↗</a>']),['Total',summary.totals.reels+' reels',...stats(summary.totals),'','','']);
+ '<article '+(tab==='reels'?'':'hidden')+'><h3>Reel performance</h3>'+reelTable(report,summary.totals,escape)+'</article>';
  enableBreakdowns($('tables'));
  const latest=(tab==='daily'?daily:reels).map(r=>r.updated).filter(Boolean).sort().at(-1);
  $('updated').textContent=latest?'Last '+(tab==='daily'?'account':'reel')+' record updated '+updated(latest):'No records available';
@@ -76,6 +85,7 @@ async function load(excel=false){
  try{
   const params=report?{handle:excel?report.handle:$('account').value,from:excel?report.from:$('from').value,to:excel?report.to:$('to').value}:{};
   if(report&&(excel?report.overall:$('range').value==='overall'))params.overall=true;
+  if(report){params.reelScope=excel?report.reelScope:$('reel-scope').value;params.reelKey=excel?report.reelKey:$('specific-reel').value}
   const user=auth.currentUser;
   const send=async force=>fetch('/api/client-report',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...params,idToken:await user.getIdToken(force),excel})});
   let response=await send(false);

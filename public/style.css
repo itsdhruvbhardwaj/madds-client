@@ -84,15 +84,27 @@ th:first-child,td:first-child{text-align:left}
 .performance tfoot,.performance>thead,.page-days>td{background:var(--tint)}
 .performance tfoot :is(td,th){font-weight:700;color:var(--ink)}
 .performance .page-days table{background:var(--paper)}
+.page-identity,.performance .page-identity{display:inline-flex;align-items:center;gap:7px;color:var(--blue);font-weight:600;text-align:left;white-space:normal;overflow-wrap:anywhere}
+.page-identity>span:last-child,.performance .page-identity>span:last-child{color:inherit;font-size:inherit;font-weight:inherit}
+.reel-table thead,.reel-table tfoot{background:var(--tint)}
+.reel-table tfoot th,.reel-table tfoot td{font-weight:700;color:var(--ink)}
+.reel-table th:first-child{white-space:normal}
+.reel-table :is(th,td){padding-block:8px;vertical-align:middle}
+.reel-meta{font-size:12px;font-weight:400;color:var(--soft);margin-top:4px;white-space:normal}
+.reading-details{font-size:11px;color:var(--soft);margin-top:2px}
+.reading-details summary{cursor:pointer;color:var(--blue)}
+.reading-details span{display:block;max-width:240px;white-space:normal;font-weight:400}
+.reel-filter{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.reel-filter select{min-width:0;max-width:100%}
 .page-days>td{padding:8px}
 .page-days :is(td,th){font-size:13px}
 @media screen and (max-width:680px){
- .performance,.performance>tbody,.performance>tfoot,.page-days:not([hidden]),.page-days>td{display:block;min-width:0}
- .performance>thead{display:none}
- .performance .page-summary,.performance>tfoot>tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));border-top:1px solid var(--line);padding:10px 0}
- .performance :is(.page-summary,tfoot tr)>th{grid-column:1/-1;white-space:normal;overflow-wrap:anywhere}
- .performance :is(.page-summary,tfoot tr)>:is(td,th){padding:5px 9px;text-align:left;border:0}
- .performance :is(.page-summary,tfoot tr)>td::before{content:attr(data-label);display:block;font-size:12px;color:var(--soft)}
+ #management .performance,#management .performance>tbody,#management .performance>tfoot,#management .page-days:not([hidden]),#management .page-days>td{display:block;min-width:0}
+ #management .performance>thead{display:none}
+ #management .performance .page-summary,#management .performance>tfoot>tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));border-top:1px solid var(--line);padding:10px 0}
+ #management .performance :is(.page-summary,tfoot tr)>th{grid-column:1/-1;white-space:normal;overflow-wrap:anywhere}
+ #management .performance :is(.page-summary,tfoot tr)>:is(td,th){padding:5px 9px;text-align:left;border:0}
+ #management .performance :is(.page-summary,tfoot tr)>td::before{content:attr(data-label);display:block;font-size:12px;color:var(--soft)}
  .page-days .scroll{max-width:100%}
 }
 
@@ -157,6 +169,8 @@ body:has(#management:not([hidden])) header div{height:60px}
  .report-head{justify-content:space-between;margin-bottom:12px}
  #title{margin:0;min-width:0;font-size:clamp(24px,3vw,32px)}
  #filters{max-width:100%}
+ #filters [hidden],.reel-filter [hidden]{display:none}
+ #specific-reel{max-width:280px}
  #filters label{gap:6px}
  #filters:not(:has(#range option[value=custom]:checked)) :is(label,button){display:none}
  #account{max-width:260px;text-overflow:ellipsis}
@@ -182,17 +196,25 @@ body:has(#management:not([hidden])) header div{height:60px}
  #chart{font-size:11px;gap:2px;background-size:auto 30px}
  #chart div{flex-basis:36px;height:142px;white-space:nowrap}
  #chart i{width:60%}
- #dashboard nav{display:grid;grid-template-columns:1fr 1.5fr .8fr;gap:2px}
+ #dashboard nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2px}
  #dashboard nav button{padding:4px 2px;line-height:1.15}
  #dashboard footer button{flex:1}
  #dashboard .page-toggle{padding-inline:0}
- #dashboard .page-days table,#dashboard .page-days tbody,
- #tables table:not(.performance),#tables table:not(.performance) tbody{display:block;white-space:normal}
- #tables table:not(.performance) thead{display:none}
- #tables table:not(.performance) tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 12px;padding:10px 0;border-bottom:1px solid var(--line)}
- #tables table:not(.performance) :is(td,th){text-align:left;border:0;padding:0;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
- #tables table:not(.performance) td::before{content:attr(data-label);display:block;color:var(--soft);font-size:12px}
- #tables .page-days th{grid-column:1/-1;color:var(--ink)}
- #tables .page-days td:last-child::before{content:"Source"}
- #tables td a{display:inline-flex;align-items:center;min-height:44px}
+ #reel-scope{grid-column:1/-1}
+ #specific-reel{grid-column:1/-1;max-width:100%}
+ #tables table{min-width:300px}
+ #tables :is(th,td){padding:7px 4px;font-size:11px}
+ #tables thead th{font-size:10px}
+ #tables :is(.performance,.reel-table)>thead th:first-child{width:39%}
+ #tables :is(.performance,.reel-table)>tbody>tr>th:first-child{white-space:normal;overflow-wrap:anywhere}
+ #tables .page-identity{gap:5px;font-size:11.5px}
+ #tables .page-identity .avatar{width:24px;height:24px;font-size:9px}
+ #tables .page-toggle{font-size:11.5px;line-height:1.3;min-height:36px;gap:5px;padding:4px 0}
+ #tables .page-toggle::before{width:5px;height:5px}
+ #tables .page-days>td{padding:4px}
+ #tables .page-days table{min-width:270px}
+ #tables .reel-meta{font-size:10px}
+ #tables .reading-details,#tables .reading-details span{font-size:10px}
+ #tables .reel-table th:first-child .reel-meta{margin-left:29px}
+ #tables .reel-table tfoot th{font-size:11px}
 }

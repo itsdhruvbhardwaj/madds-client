@@ -16,6 +16,7 @@
 <form id="filters">
 <select id="account" aria-label="Fanpage"></select>
 <select id="range" aria-label="Date range"><option value="overall">Overall</option><option value="yesterday">Yesterday</option><option value="1">Today</option><option value="7" selected>Last 7 days</option><option value="30">Last 30 days</option><option value="month">This month</option><option value="custom">Custom dates</option></select>
+<select id="reel-scope" aria-label="Reel scope"></select><select id="specific-reel" aria-label="Select reel" hidden></select>
 <label>From <input type="date" required id="from"></label><label>To <input type="date" required id="to"></label>
 <button class="primary">Apply</button></form></div>
 <div id="metrics"></div><section><div class="line"><h2>Reel views gained by reading date</h2><span id="period"></span></div><div id="chart"></div><p id="coverage"></p></section>

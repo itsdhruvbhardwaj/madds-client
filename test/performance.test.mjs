@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {summarize,summarizeReels,period,performanceTable} from '../public/performance.js';
+import {summarize,summarizeReels,period,performanceTable,reelTable,reelPages} from '../public/performance.js';
 
 test('reel totals match individual reels across fanpages and exclude account Insights',()=>{
  const reels=[
@@ -54,4 +54,16 @@ test('fanpages show initials with an optional profile image',()=>{
  const summary=summarize([],['demo']);
  assert.match(performanceTable(summary,String),/>DE<\/span>/);
  assert.match(performanceTable(summary,String,false,null,{demo:'https://example.com/photo'}),/src="https:\/\/example.com\/photo"/);
+});
+
+test('individual reel table includes the page photo, linked reel, metrics, and matching totals',()=>{
+ const reel={handle:'fan',media:'1',day:'2026-12-19',views:400,likes:12,comments:3,link:'https://www.instagram.com/reel/example/'};
+ const report={reels:[reel],photos:{fan:'https://example.com/photo'},reelScope:'specific',reelKey:'one',reelOptions:[{key:'one',handle:'fan'}]};
+ assert.deepEqual(reelPages(report,['fan','other']),['fan']);
+ const html=reelTable(report,summarizeReels(report.reels).totals,String);
+ assert.match(html,/Fanpage \/ Reel/);
+ assert.match(html,/@fan/);
+ assert.match(html,/https:\/\/example.com\/photo/);
+ assert.match(html,/Total \(1 reels\)/);
+ assert.match(html,/<td>400<\/td>/);
 });

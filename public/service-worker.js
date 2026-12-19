@@ -19,5 +19,6 @@ self.addEventListener('fetch',event=>{
  // Only public assets are cached. Authentication, API responses and reports
  // always use the network. OAuth callback query parameters stay in the URL.
  if(!SHELL.includes(key))return;
+ // Serve one version of the shell together, even when Render is starting.
  event.respondWith(caches.match(key,{cacheName:CACHE}).then(cached=>cached||fetch(request)));
 });
