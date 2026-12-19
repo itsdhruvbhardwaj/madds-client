@@ -25,7 +25,8 @@ export function openAdmin(root,user){
   try{
    let message=action==='list'?'':'Changes saved.';
    if(action==='instagramStart'){
-    const {url,state}=await api(action,data);
+    const redirectUri=location.protocol==='https:'?location.origin+'/admin':undefined;
+    const {url,state}=await api(action,{...data,redirectUri});
     sessionStorage.setItem('instagramLogin',JSON.stringify({state}));
     location.assign(url);
     return;
