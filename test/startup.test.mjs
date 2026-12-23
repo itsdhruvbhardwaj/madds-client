@@ -1,6 +1,31 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {waitForFirebase,watchAppUpdates} from '../public/startup.js';
+import {waitForFirebase,watchAppUpdates,readDashboard} from '../public/startup.js';
+
+test('returning users can initialize before the API wakes and only public settings persist',async()=>{
+ let value;
+ const storage={getItem:()=>value,setItem:(_,data)=>{value=data}};
+ const firebase={apiKey:'public',projectId:'demo',authDomain:'demo.firebaseapp.com',appId:'app'};
+ await waitForFirebase({storage,fetcher:async()=>Response.json({firebase,other:'private'})});
+ assert.ok(!value.includes('private'));
+ const cached=await waitForFirebase({storage,fetcher:()=>new Promise(()=>{})});
+ assert.deepEqual(cached.firebase,firebase);
+ value=JSON.stringify({firebase,until:0});
+ const result=await waitForFirebase({storage,fetcher:async()=>Response.json({firebase:{...firebase,appId:'new'}})});
+ assert.equal(result.firebase.appId,'new');
+});
+
+test('dashboard reads recover from startup and stop at authentication errors',async()=>{
+ for(const status of [200,401,403]){
+  const responses=[new Response('',{status:502}),new Response('starting',{headers:{'Content-Type':'text/html'}}),Response.json({},{status})];
+  let notices=0;
+  const result=await readDashboard('/api/client-report',{},{
+   fetcher:async()=>responses.shift(),notify:()=>notices++,sleep:async()=>{}
+  });
+  assert.equal(result.status,status);
+  assert.equal(notices,2);
+ }
+});
 
 test('startup retries Render loading pages and 502 responses until Google config is ready',async()=>{
  const replies=[

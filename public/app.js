@@ -1,7 +1,7 @@
 import {period,summarize,summarizeReels,performanceTable,enableBreakdowns,reelScopeOptions,reelScopeNote,reelTable,chartSeries} from './performance.js';
 import {openAdmin,instagramReturn} from './admin.js';
 import {portalAuth} from './portal-auth.js';
-import {waitForFirebase,watchAppUpdates} from './startup.js';
+import {waitForFirebase,watchAppUpdates,readDashboard} from './startup.js';
 const $=id=>document.getElementById(id);
 const fmt=n=>n==null?'—':Number(n).toLocaleString('en-IN');
 const date=d=>new Date(d).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'});
@@ -91,6 +91,7 @@ function render(){
 }
 async function load(excel=false,restored=null){
  const version=++generation;
+ $('busy').textContent='Loading reports…';
  $('busy').hidden=false;$('notice').textContent='';$('retry-report').hidden=true;
  try{
   const requestedRange=restored?.range||(excel?appliedRange:$('range').value);
@@ -102,7 +103,12 @@ async function load(excel=false,restored=null){
   }else if(report)params.reelScope=excel?report.reelScope:$('reel-scope').value;
   if(requestedRange==='overall')params.overall=true;
   const user=auth.currentUser;
-  const send=async force=>fetch('/api/client-report',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...params,idToken:await user.getIdToken(force),excel})});
+  const send=async force=>{
+   const options={method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...params,idToken:await user.getIdToken(force),excel})};
+   return excel?fetch('/api/client-report',options):readDashboard('/api/client-report',options,{
+    active:()=>version===generation&&auth.currentUser===user,notify:text=>{$('busy').textContent=text}
+   });
+  };
   let response=await send(false);
   if(response.status===401&&auth.currentUser===user)response=await send(true);
   if(!response.ok)throw Object.assign(Error((await response.json().catch(()=>null))?.error||'The reporting service is temporarily unavailable.'),{status:response.status});
@@ -141,7 +147,7 @@ if(route==='/'){
  }
  $('login').hidden=false;
  let initializing=false;
- async function initializeLogin(){
+ async function initializeLogin(refresh=false){
  if(initializing)return;
  initializing=true;
  loginInProgress=true;
@@ -149,9 +155,14 @@ if(route==='/'){
  $('retry-login').hidden=true;
  $('login-status').textContent='Preparing secure sign-in…';
  try{
- const config=await waitForFirebase({notify:message=>{$('login-status').textContent=message}});
- const {initializeApp}=await import('https://www.gstatic.com/firebasejs/12.6.0/firebase-app.js');
- const sdk=await import('https://www.gstatic.com/firebasejs/12.6.0/firebase-auth.js');
+ const [config,[{initializeApp},sdk]]=await Promise.all([
+  waitForFirebase({refresh,notify:message=>{if(initializing)$('login-status').textContent=message}}),
+  Promise.race([
+   Promise.all([import('https://www.gstatic.com/firebasejs/12.6.0/firebase-app.js'),
+    import('https://www.gstatic.com/firebasejs/12.6.0/firebase-auth.js')]),
+   new Promise((_,reject)=>setTimeout(()=>reject(Error('Google sign-in is slow to load. Retry connection.')),30000))
+  ])
+ ]);
  const {onAuthStateChanged,signOut}=sdk;
  const session=await portalAuth(sdk,initializeApp,config.firebase,{
   adminMode,instagramReturn,choose
@@ -196,6 +207,6 @@ if(route==='/'){
   $('retry-login').hidden=false;
  }finally{initializing=false;loginInProgress=false}
  }
- $('retry-login').onclick=initializeLogin;
+ $('retry-login').onclick=()=>initializeLogin(true);
  initializeLogin();
 }

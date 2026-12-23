@@ -1,3 +1,4 @@
+import {readDashboard} from './startup.js';
 import {period,summarize,summarizeReels,performanceTable,enableBreakdowns,avatar,loadAvatars,reelScopeOptions,reelScopeNote} from './performance.js';
 const esc=value=>String(value??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 const callback=new URLSearchParams(location.search);
@@ -15,8 +16,11 @@ export function openAdmin(root,user){
  let reelScope='all';
  let reportToday=new Date(Date.now()+19800000).toISOString().slice(0,10);
  async function api(action,data={}){
-  const response=await fetch('/api/client-management',{method:'POST',headers:{'Content-Type':'application/json'},
-   body:JSON.stringify({...data,action,idToken:await user.getIdToken()})});
+  const options={method:'POST',headers:{'Content-Type':'application/json'},
+   body:JSON.stringify({...data,action,idToken:await user.getIdToken()})};
+  const response=action==='list'?await readDashboard('/api/client-management',options,{
+   active:()=>root.isConnected,notify:text=>{status.textContent=text}
+  }):await fetch('/api/client-management',options);
   const result=await response.json();
   if(!response.ok)throw Object.assign(Error(result.error),{status:response.status});
   return result;
